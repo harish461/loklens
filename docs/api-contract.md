@@ -405,7 +405,10 @@ with the env switch off the admin screens show "बंद है".
 `YOUTUBE_OAUTH_CLIENT_SECRET`, `YOUTUBE_OAUTH_REFRESH_TOKEN`, `FOOTAGE_S3_BUCKET`, and optionally
 `YOUTUBE_CHUNK_MB` (default 8) and `YOUTUBE_AI_ENABLED`. The footage bucket uses the existing `S3_*` credentials.
 
-## 10. AI news chat — draft v12 (proposal, not built yet)
+## 10. AI news chat — draft v12
+
+Status: routes implemented 2026-11-30 (`apps/web/src/app/api/v1/chat/*`, `src/lib/chat/*`); switched off until an admin turns on
+`ai-chat-settings.enabled`. Website page and app screen still to come.
 
 Readers ask questions in Hindi, English or Hinglish; the answer is written **only** from published LokLens
 articles found by vector search (retrieval-augmented generation), with numbered links to those articles. Plan and

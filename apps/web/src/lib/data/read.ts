@@ -676,3 +676,25 @@ export const listRecentForNews = cache(async (hours = 48): Promise<ArticleCard[]
     return res.docs.map((d) => toArticleCard(d, ctx)).filter(nonNull)
   })
 })
+
+/**
+ * Published article cards for the given ids, in the same order; unknown or unpublished ids are skipped.
+ * Used by the AI chat (api-contract §10) to turn retrieved chunks into source links. Not cached: the ids differ
+ * for every question.
+ */
+export async function listArticleCardsByIds(ids: number[]): Promise<ArticleCard[]> {
+  const wanted = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 20)
+  if (wanted.length === 0) return []
+  const db = await getDb()
+  const ctx = await mapContext(db)
+  const res = await db.find({
+    collection: 'articles',
+    where: { and: [PUBLISHED, { id: { in: wanted } }] },
+    limit: wanted.length,
+    depth: 1,
+    pagination: false,
+    ...PUBLIC,
+  })
+  const byId = new Map(res.docs.map((d) => [d.id, toArticleCard(d, ctx)]))
+  return wanted.map((id) => byId.get(id)).filter(nonNull)
+}
