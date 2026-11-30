@@ -22,6 +22,18 @@ function quoteIdent(name: string): string {
 }
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // dev.loklensnews.com and production deploy from the same branch and share one database, so both may start this
+  // migration at the same moment. Payload runs it in a transaction and exits the process on failure, so serialise
+  // with a transaction-scoped advisory lock and skip if the other instance has already applied it.
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('loklens:migration:20261130_084142_ai_chat'))`)
+  const applied = (await db.execute(sql`SELECT to_regclass('public.ai_usage') IS NOT NULL AS done`)) as unknown as {
+    rows: { done: boolean }[]
+  }
+  if (applied.rows[0]?.done) {
+    payload.logger.info('[ai_chat] already applied by another instance; skipping')
+    return
+  }
+
   await db.execute(sql`
    CREATE TYPE "public"."enum_ai_usage_feature" AS ENUM('chat', 'embed_query', 'embed_documents');
   CREATE TYPE "public"."enum_ai_usage_outcome" AS ENUM('ok', 'not_found', 'blocked', 'rate_limited', 'error', 'aborted');
