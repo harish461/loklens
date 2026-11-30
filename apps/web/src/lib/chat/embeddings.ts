@@ -120,6 +120,9 @@ export async function syncArticleEmbeddings(
   const hash = sourceHash(provider.model, chunks)
   const state = await currentState(payload, articleId)
   if (state.count === chunks.length && state.hash === hash && state.model === provider.model) {
+    // Mark as checked (created_at = "last checked"), so the backfill does not pick it again for a change that did
+    // not touch the text (e.g. a flag or workflow field).
+    await payload.db.drizzle.execute(sql`UPDATE "article_chunks" SET "created_at" = now() WHERE "article_id" = ${articleId}`)
     return { action: 'unchanged', chunks: chunks.length }
   }
 
@@ -156,15 +159,22 @@ export async function syncArticleEmbeddings(
 }
 
 /**
- * Published articles with no chunks, or chunks from another embedding model (e.g. after GEMINI_EMBEDDING_MODEL
- * changed). Newest first; used by the backfill task.
+ * Published articles that need (re)indexing, newest first; used by the backfill task:
+ * - no chunks, or chunks from another embedding model (first run, GEMINI_EMBEDDING_MODEL changed), or
+ * - changed after their chunks were last written or checked. This catches edits made on a site without
+ *   GEMINI_API_KEY (dev and production share one database, so the key may be set on one site only), where the
+ *   article hook queues nothing.
  */
 export async function findArticlesToEmbed(payload: Payload, model: string, limit: number): Promise<number[]> {
   const res = (await payload.db.drizzle.execute(sql`
     SELECT a."id"
     FROM "articles" a
+    LEFT JOIN LATERAL (
+      SELECT min(c."created_at") AS checked_at, bool_and(c."embed_model" = ${model}) AS same_model
+      FROM "article_chunks" c WHERE c."article_id" = a."id"
+    ) s ON true
     WHERE a."_status" = 'published'
-      AND NOT EXISTS (SELECT 1 FROM "article_chunks" c WHERE c."article_id" = a."id" AND c."embed_model" = ${model})
+      AND (s."checked_at" IS NULL OR NOT s."same_model" OR a."updated_at" > s."checked_at")
     ORDER BY a."published_at" DESC NULLS LAST, a."id" DESC
     LIMIT ${limit}`)) as unknown as { rows: { id: number }[] }
   return res.rows.map((r) => Number(r.id))

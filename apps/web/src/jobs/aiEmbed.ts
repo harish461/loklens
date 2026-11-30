@@ -36,13 +36,13 @@ export const articleEmbedTask: TaskConfig<{ input: { articleId: number }; output
 const BACKFILL_MAX_CHUNKS = 60
 const BACKFILL_MAX_ARTICLES = 15
 
-/** Embeds published articles that have no chunks yet (first run, new model) and removes orphaned chunks. */
+/** Embeds published articles that are missing or changed since they were indexed, and removes orphaned chunks. */
 export const articleEmbedBackfillTask: TaskConfig<{
   input: Record<string, never>
   output: { embedded: number; chunks: number; removed: number; remaining: boolean }
 }> = {
   slug: 'articleEmbedBackfill',
-  label: 'AI chat: embed articles that are missing',
+  label: 'AI chat: embed missing or changed articles',
   schedule: [{ cron: '*/2 * * * *', queue: 'ai' }],
   retries: 0,
   outputSchema: [
