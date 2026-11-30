@@ -5,7 +5,7 @@ import { getChatProvider, getEmbeddingProvider, resetProviderCache } from '@/lib
 import { backoffMs, withRetry } from '@/lib/ai/retry'
 import {
   GEMINI_EMBED_BATCH,
-  GeminiProvider,
+  createGeminiProviders,
   documentText,
   mapFinishReason,
   queryText,
@@ -41,8 +41,10 @@ function fakeClient(overrides: Partial<GeminiClientLike['models']> = {}): Gemini
   }
 }
 
-const provider = (client: GeminiClientLike) =>
-  new GeminiProvider({ apiKey: '', model: 'gemini-3.5-flash-lite', embeddingModel: 'gemini-embedding-2', thinkingLevel: 'minimal', client })
+const providers = (client: GeminiClientLike) =>
+  createGeminiProviders({ apiKey: '', model: 'gemini-3.5-flash-lite', embeddingModel: 'gemini-embedding-2', thinkingLevel: 'minimal', client })
+const provider = (client: GeminiClientLike) => providers(client).chat
+const embedder = (client: GeminiClientLike) => providers(client).embeddings
 
 async function collect(stream: AsyncIterable<ChatEvent>): Promise<ChatEvent[]> {
   const out: ChatEvent[] = []
@@ -74,12 +76,15 @@ describe('registry', () => {
     expect(() => getChatProvider(readAiConfig({ AI_PROVIDER: 'other', GEMINI_API_KEY: 'k' }))).toThrow(/Unknown AI_PROVIDER/)
   })
 
-  it('returns one shared Gemini instance for chat and embeddings while the config is unchanged', () => {
+  it('reuses the providers while the config is unchanged, and each reports its own model', () => {
     const config = readAiConfig({ GEMINI_API_KEY: 'k' })
     const chat = getChatProvider(config)
-    expect(getEmbeddingProvider(config)).toBe(chat)
+    expect(getChatProvider(config)).toBe(chat)
     expect(getChatProvider(readAiConfig({ GEMINI_API_KEY: 'k2' }))).not.toBe(chat)
     expect(chat.model).toBe('gemini-3.5-flash-lite')
+    // Phase 3 bug: one shared object reported the chat model as embed_model.
+    expect(getEmbeddingProvider(config).model).toBe('gemini-embedding-2')
+    expect(getEmbeddingProvider(config).dimensions).toBe(768)
   })
 })
 
@@ -208,7 +213,7 @@ describe('GeminiProvider embeddings', () => {
   it('batches at most 100 texts per call, one Content per text, at 768 dimensions', async () => {
     const client = fakeClient()
     const docs = Array.from({ length: 205 }, (_, i) => ({ title: 't', text: `chunk ${i}` }))
-    const res = await provider(client).embedDocuments(docs)
+    const res = await embedder(client).embedDocuments(docs)
     expect(res.vectors).toHaveLength(205)
     expect(client.calls.map((c) => (c.contents as unknown[]).length)).toEqual([GEMINI_EMBED_BATCH, GEMINI_EMBED_BATCH, 5])
     expect(client.calls[0]).toMatchObject({ model: 'gemini-embedding-2', config: { outputDimensionality: 768 } })
@@ -217,15 +222,15 @@ describe('GeminiProvider embeddings', () => {
 
   it('returns nothing for no documents without calling the API', async () => {
     const client = fakeClient()
-    expect((await provider(client).embedDocuments([])).vectors).toEqual([])
+    expect((await embedder(client).embedDocuments([])).vectors).toEqual([])
     expect(client.calls).toHaveLength(0)
   })
 
   it('rejects vectors of the wrong length or count', async () => {
     const short = fakeClient({ embedContent: async () => ({ embeddings: [{ values: [0.1, 0.2] }] }) })
-    await expect(provider(short).embedQuery('q')).rejects.toMatchObject({ code: 'invalid_response' })
+    await expect(embedder(short).embedQuery('q')).rejects.toMatchObject({ code: 'invalid_response' })
     const missing = fakeClient({ embedContent: async () => ({ embeddings: [] }) })
-    await expect(provider(missing).embedQuery('q')).rejects.toMatchObject({ code: 'invalid_response' })
+    await expect(embedder(missing).embedQuery('q')).rejects.toMatchObject({ code: 'invalid_response' })
   })
 
   it('retries a rate-limited embedding call using the provider hint', async () => {
@@ -237,7 +242,7 @@ describe('GeminiProvider embeddings', () => {
         return { embeddings: [{ values: vec() }] }
       },
     })
-    const res = await provider(client).embedQuery('q')
+    const res = await embedder(client).embedQuery('q')
     expect(n).toBe(2)
     expect(res.vectors[0]).toHaveLength(768)
   })

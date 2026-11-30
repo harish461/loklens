@@ -34,6 +34,7 @@ import { SiteSettings } from './globals/SiteSettings'
 import { Ticker } from './globals/Ticker'
 import { YoutubeSettings } from './globals/YoutubeSettings'
 import { hi } from './i18n/hi'
+import { articleEmbedBackfillTask, articleEmbedTask } from './jobs/aiEmbed'
 import { expireBreakingTask } from './jobs/expireBreaking'
 import { footageRetentionTask } from './jobs/footageRetention'
 import { youtubePublishTask } from './jobs/youtube'
@@ -297,7 +298,16 @@ export default buildConfig({
     supportedLanguages: { en, hi } as unknown as NonNullable<Config['i18n']>['supportedLanguages'],
   },
   jobs: {
-    tasks: [expireBreakingTask, pushArticlePublishTask, pushSendTask, pushReceiptsTask, footageRetentionTask, youtubePublishTask],
+    tasks: [
+      expireBreakingTask,
+      pushArticlePublishTask,
+      pushSendTask,
+      pushReceiptsTask,
+      footageRetentionTask,
+      youtubePublishTask,
+      articleEmbedTask,
+      articleEmbedBackfillTask,
+    ],
     // Runs queued jobs every minute inside the app process: the default queue (scheduled publish, breaking
     // expiry, push, footage retention) and, one step at a time, the YouTube publisher. Only on sites WITHOUT
     // CRON_SECRET (local, dev site); with CRON_SECRET the two cron calls (/api/cron and ?queue=youtube) run them.
@@ -305,6 +315,8 @@ export default buildConfig({
     autoRun: [
       { cron: '* * * * *', queue: 'default', limit: 50 },
       { cron: '* * * * *', queue: 'youtube', limit: 1 },
+      // AI chat embeddings (jobs/aiEmbed.ts).
+      { cron: '* * * * *', queue: 'ai', limit: 5 },
     ],
     // Never auto-run in CLI scripts (migrate, seed, generate:types) — only in the Next server. And not where
     // CRON_SECRET is set: there an external cron calls /api/cron every minute, which is the single runner.

@@ -20,14 +20,18 @@ describe('cronPlan', () => {
     expect(cronPlan('youtube')).toEqual({ ok: true, queue: 'youtube', limit: 1 })
   })
 
+  it('runs up to 5 AI embedding jobs per call on the ai queue', () => {
+    expect(cronPlan('ai')).toEqual({ ok: true, queue: 'ai', limit: 5 })
+  })
+
   it('refuses unknown queues and prototype keys', () => {
-    for (const q of ['ai', 'YOUTUBE', 'all', 'constructor', '__proto__', 'toString']) {
+    for (const q of ['AI', 'YOUTUBE', 'all', 'constructor', '__proto__', 'toString']) {
       expect(cronPlan(q).ok).toBe(false)
     }
   })
 
   it('never offers an "all queues" mode', () => {
-    expect(Object.keys(CRON_QUEUES).sort()).toEqual(['default', 'youtube'])
+    expect(Object.keys(CRON_QUEUES).sort()).toEqual(['ai', 'default', 'youtube'])
   })
 })
 

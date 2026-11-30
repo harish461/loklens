@@ -11,6 +11,7 @@ import * as migration_20261127_174523_footage_retention_task from './20261127_17
 import * as migration_20261128_071732_youtube_publisher from './20261128_071732_youtube_publisher';
 import * as migration_20261128_112452_footage_image_hashtags from './20261128_112452_footage_image_hashtags';
 import * as migration_20261130_084142_ai_chat from './20261130_084142_ai_chat';
+import * as migration_20261130_091026_ai_embed_jobs from './20261130_091026_ai_embed_jobs';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20261130_084142_ai_chat.up,
     down: migration_20261130_084142_ai_chat.down,
-    name: '20261130_084142_ai_chat'
+    name: '20261130_084142_ai_chat',
+  },
+  {
+    up: migration_20261130_091026_ai_embed_jobs.up,
+    down: migration_20261130_091026_ai_embed_jobs.down,
+    name: '20261130_091026_ai_embed_jobs'
   },
 ];

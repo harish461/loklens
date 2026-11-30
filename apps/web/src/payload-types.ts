@@ -153,6 +153,8 @@ export interface Config {
       pushReceipts: TaskPushReceipts;
       footageRetention: TaskFootageRetention;
       youtubePublish: TaskYoutubePublish;
+      articleEmbed: TaskArticleEmbed;
+      articleEmbedBackfill: TaskArticleEmbedBackfill;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1027,6 +1029,8 @@ export interface PayloadJob {
           | 'pushReceipts'
           | 'footageRetention'
           | 'youtubePublish'
+          | 'articleEmbed'
+          | 'articleEmbedBackfill'
           | 'schedulePublish';
         taskID: string;
         input?:
@@ -1069,6 +1073,8 @@ export interface PayloadJob {
         | 'pushReceipts'
         | 'footageRetention'
         | 'youtubePublish'
+        | 'articleEmbed'
+        | 'articleEmbedBackfill'
         | 'schedulePublish'
       )
     | null;
@@ -2170,6 +2176,32 @@ export interface TaskYoutubePublish {
   output: {
     action: string;
     postId: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskArticleEmbed".
+ */
+export interface TaskArticleEmbed {
+  input: {
+    articleId: number;
+  };
+  output: {
+    action: string;
+    chunks: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskArticleEmbedBackfill".
+ */
+export interface TaskArticleEmbedBackfill {
+  input?: unknown;
+  output: {
+    embedded: number;
+    chunks: number;
+    removed: number;
+    remaining: boolean;
   };
 }
 /**
