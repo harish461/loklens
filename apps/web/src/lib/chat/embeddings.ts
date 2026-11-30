@@ -142,19 +142,30 @@ export async function syncArticleEmbeddings(
     throw err
   }
 
-  // Replace the article's rows in one transaction, so readers never see a half-updated article. (Not one
-  // DELETE…INSERT statement: both parts would share a snapshot and the new rows would hit the unique key.)
+  // Upsert the chunks, then drop any extra old ones. Two plain statements on purpose (dev 2026-11-30):
+  // - an explicit transaction took a second pool connection next to the job runner's, and the shared Supabase
+  //   pooler ran out ("EMAXCONN");
+  // - delete-then-insert let two overlapping writers for one article hit the (article_id, chunk_index) unique key;
+  //   with ON CONFLICT the second writer simply overwrites.
+  // Between the two statements a reader may briefly see the old tail chunks, which is harmless.
   const type = sql.raw(await vectorTypeName(payload))
   const rows = chunks.map(
     (text, i) =>
-      sql`(${articleId}, ${i}, ${text}, ${hash}, ${vectorLiteral(vectors[i])}::text::${type}, ${provider.model}, ${categoryId(article.category)}, ${article.publishedAt ?? null}::timestamptz)`,
+      sql`(${articleId}, ${i}, ${text}, ${hash}, ${vectorLiteral(vectors[i])}::text::${type}, ${provider.model}, ${categoryId(article.category)}, ${article.publishedAt ?? null}::timestamptz, now())`,
   )
-  await payload.db.drizzle.transaction(async (tx) => {
-    await tx.execute(sql`DELETE FROM "article_chunks" WHERE "article_id" = ${articleId}`)
-    await tx.execute(sql`
-      INSERT INTO "article_chunks" ("article_id", "chunk_index", "content", "source_hash", "embedding", "embed_model", "category_id", "published_at")
-      VALUES ${sql.join(rows, sql`, `)}`)
-  })
+  await payload.db.drizzle.execute(sql`
+    INSERT INTO "article_chunks" ("article_id", "chunk_index", "content", "source_hash", "embedding", "embed_model", "category_id", "published_at", "created_at")
+    VALUES ${sql.join(rows, sql`, `)}
+    ON CONFLICT ("article_id", "chunk_index") DO UPDATE SET
+      "content" = EXCLUDED."content",
+      "source_hash" = EXCLUDED."source_hash",
+      "embedding" = EXCLUDED."embedding",
+      "embed_model" = EXCLUDED."embed_model",
+      "category_id" = EXCLUDED."category_id",
+      "published_at" = EXCLUDED."published_at",
+      "created_at" = EXCLUDED."created_at"`)
+  await payload.db.drizzle.execute(sql`
+    DELETE FROM "article_chunks" WHERE "article_id" = ${articleId} AND "chunk_index" >= ${chunks.length}`)
   return { action: 'embedded', chunks: chunks.length }
 }
 
@@ -178,6 +189,29 @@ export async function findArticlesToEmbed(payload: Payload, model: string, limit
     ORDER BY a."published_at" DESC NULLS LAST, a."id" DESC
     LIMIT ${limit}`)) as unknown as { rows: { id: number }[] }
   return res.rows.map((r) => Number(r.id))
+}
+
+/**
+ * A time-limited lease so only one backfill runs at a time (a run can outlast the 2-minute schedule while it waits
+ * out free-tier rate limits). Stored as one row in `ai_rate_limits`: `count` holds the lease expiry in Unix seconds.
+ * No connection is held while the lease is taken; a crashed run's lease simply expires.
+ */
+const LEASE_KEY = 'lease:articleEmbedBackfill'
+
+export async function acquireLease(payload: Payload, seconds: number, key = LEASE_KEY): Promise<boolean> {
+  await payload.db.drizzle.execute(sql`
+    INSERT INTO "ai_rate_limits" ("key", "window_start", "count") VALUES (${key}, to_timestamp(0), 0)
+    ON CONFLICT ("key", "window_start") DO NOTHING`)
+  const res = (await payload.db.drizzle.execute(sql`
+    UPDATE "ai_rate_limits" SET "count" = extract(epoch FROM now())::int + ${seconds}
+    WHERE "key" = ${key} AND "window_start" = to_timestamp(0) AND "count" < extract(epoch FROM now())::int
+    RETURNING 1`)) as unknown as { rows: unknown[] }
+  return res.rows.length === 1
+}
+
+export async function releaseLease(payload: Payload, key = LEASE_KEY): Promise<void> {
+  await payload.db.drizzle.execute(sql`
+    UPDATE "ai_rate_limits" SET "count" = 0 WHERE "key" = ${key} AND "window_start" = to_timestamp(0)`)
 }
 
 /** Chunks of articles that are no longer published (missed hooks, manual database edits). */
