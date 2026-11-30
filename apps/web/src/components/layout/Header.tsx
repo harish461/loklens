@@ -13,15 +13,18 @@ interface Props {
   settings: SiteSettings
   categories: NavItem[]
   ticker: Home['ticker']
+  /** AI chat available on this site (admin switch + key): show the "AI से पूछें" link (api-contract §10). */
+  aiChat?: boolean
 }
 
-export function Header({ settings, categories, ticker }: Props) {
+export function Header({ settings, categories, ticker, aiChat = false }: Props) {
   const today = formatLongDate(new Date())
   const siteInfoLinks: NavItem[] = [
     { label: 'हमारे बारे में', url: '/about' },
     { label: 'संपर्क करें', url: '/contact' },
   ]
   const menuLinks = [
+    ...(aiChat ? [{ label: 'AI से पूछें', url: '/ask' }] : []),
     ...siteInfoLinks,
     ...settings.navigation.footer
       .flatMap((g) => g.items)
@@ -78,6 +81,13 @@ export function Header({ settings, categories, ticker }: Props) {
                 </NavLink>
               </li>
             ))}
+            {aiChat && (
+              <li>
+                <NavLink href="/ask" className={styles.catLink}>
+                  AI से पूछें
+                </NavLink>
+              </li>
+            )}
             <li>
               <NavLink href="/about" className={styles.catLink}>
                 हमारे बारे में
