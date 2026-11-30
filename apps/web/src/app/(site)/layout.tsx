@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from 'react'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { SiteLoader } from '@/components/layout/SiteLoader'
+import { isChatAvailable } from '@/lib/chat/status'
 import { getHome, getSiteSettings, listCategories } from '@/lib/data'
 import { buildRootMetadata } from '@/lib/seo'
 
@@ -39,7 +40,12 @@ export const viewport: Viewport = {
 }
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const [settings, categories, home] = await Promise.all([getSiteSettings(), listCategories(), getHome()])
+  const [settings, categories, home, aiChat] = await Promise.all([
+    getSiteSettings(),
+    listCategories(),
+    getHome(),
+    isChatAvailable(),
+  ])
   const nav = settings.navigation.header.length
     ? settings.navigation.header
     : categories.map((c) => ({ label: c.name, url: `/${c.slug}` }))
@@ -52,7 +58,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="skip-link">
           मुख्य सामग्री पर जाएं
         </a>
-        <Header settings={settings} categories={nav} ticker={home.ticker} />
+        <Header settings={settings} categories={nav} ticker={home.ticker} aiChat={aiChat} />
         <main id="main" tabIndex={-1}>
           {children}
         </main>

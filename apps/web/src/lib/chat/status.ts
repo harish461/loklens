@@ -1,8 +1,26 @@
 /** `ChatStatus` for GET /api/v1/chat/status and POST /api/v1/chat/consent (api-contract §10). */
-import type { Payload } from 'payload'
+import { getPayload, type Payload } from 'payload'
+
+import config from '@payload-config'
+import { isAiConfigured } from '@/lib/ai'
 
 import { getChatSettings, questionsToday } from './limits'
 import { chatEnabled, type ChatStatus } from './service'
+
+/**
+ * Is the chat available on this site (admin switch on AND a Gemini key here)? Used by the website to show the
+ * header link and the /ask page. Dev and production share the switch, so production stays hidden without a key.
+ * Never throws: any problem means "not available".
+ */
+export async function isChatAvailable(): Promise<boolean> {
+  if (!isAiConfigured()) return false
+  try {
+    const payload = await getPayload({ config })
+    return chatEnabled(await getChatSettings(payload))
+  } catch {
+    return false
+  }
+}
 
 export async function chatStatus(payload: Payload, reader: { id: number; doc: Record<string, unknown> }): Promise<ChatStatus> {
   const settings = await getChatSettings(payload)
