@@ -86,6 +86,7 @@ export interface Config {
     footage: Footage;
     'youtube-posts': YoutubePost;
     'youtube-post-events': YoutubePostEvent;
+    'ai-usage': AiUsage;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -112,6 +113,7 @@ export interface Config {
     footage: FootageSelect<false> | FootageSelect<true>;
     'youtube-posts': YoutubePostsSelect<false> | YoutubePostsSelect<true>;
     'youtube-post-events': YoutubePostEventsSelect<false> | YoutubePostEventsSelect<true>;
+    'ai-usage': AiUsageSelect<false> | AiUsageSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -127,6 +129,7 @@ export interface Config {
     navigation: Navigation;
     ticker: Ticker;
     'youtube-settings': YoutubeSetting;
+    'ai-chat-settings': AiChatSetting;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
@@ -134,6 +137,7 @@ export interface Config {
     navigation: NavigationSelect<false> | NavigationSelect<true>;
     ticker: TickerSelect<false> | TickerSelect<true>;
     'youtube-settings': YoutubeSettingsSelect<false> | YoutubeSettingsSelect<true>;
+    'ai-chat-settings': AiChatSettingsSelect<false> | AiChatSettingsSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -655,6 +659,10 @@ export interface AppUser {
   name: string;
   provider: 'password' | 'google';
   googleSub?: string | null;
+  /**
+   * When the reader confirmed 18+ for the AI chat.
+   */
+  aiChatConsentAt?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -914,6 +922,35 @@ export interface YoutubePostEvent {
   createdAt: string;
 }
 /**
+ * One row per AI call. No questions or answers are stored.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-usage".
+ */
+export interface AiUsage {
+  id: number;
+  feature: 'chat' | 'embed_query' | 'embed_documents';
+  outcome: 'ok' | 'not_found' | 'blocked' | 'rate_limited' | 'error' | 'aborted';
+  provider: string;
+  model: string;
+  errorCode?: string | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  thoughtTokens?: number | null;
+  latencyMs?: number | null;
+  /**
+   * Articles given to the model (chat only).
+   */
+  sourceCount?: number | null;
+  appUser?: (number | null) | AppUser;
+  /**
+   * Embedding jobs only.
+   */
+  article?: (number | null) | Article;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1128,6 +1165,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'youtube-post-events';
         value: number | YoutubePostEvent;
+      } | null)
+    | ({
+        relationTo: 'ai-usage';
+        value: number | AiUsage;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1479,6 +1520,7 @@ export interface AppUsersSelect<T extends boolean = true> {
   name?: T;
   provider?: T;
   googleSub?: T;
+  aiChatConsentAt?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -1661,6 +1703,26 @@ export interface YoutubePostEventsSelect<T extends boolean = true> {
   type?: T;
   actor?: T;
   detail?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-usage_select".
+ */
+export interface AiUsageSelect<T extends boolean = true> {
+  feature?: T;
+  outcome?: T;
+  provider?: T;
+  model?: T;
+  errorCode?: T;
+  inputTokens?: T;
+  outputTokens?: T;
+  thoughtTokens?: T;
+  latencyMs?: T;
+  sourceCount?: T;
+  appUser?: T;
+  article?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1859,6 +1921,34 @@ export interface YoutubeSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-chat-settings".
+ */
+export interface AiChatSetting {
+  id: number;
+  /**
+   * Allow readers to use the AI chat.
+   */
+  enabled?: boolean | null;
+  questionsPerReaderPerDay: number;
+  questionsPerReaderPerMinute: number;
+  /**
+   * All readers together (India day). Chat pauses when reached.
+   */
+  questionsPerDay: number;
+  /**
+   * Input + output tokens for chat, all readers (≈ 2,300 per answer).
+   */
+  tokensPerDay: number;
+  /**
+   * Below this, the reader gets "not found" without an AI call.
+   */
+  similarityThreshold: number;
+  maxSources: number;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
 export interface PayloadJobsStat {
@@ -1972,6 +2062,22 @@ export interface YoutubeSettingsSelect<T extends boolean = true> {
   defaultHashtags?: T;
   requireThumbnailForVideos?: T;
   channelTitle?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-chat-settings_select".
+ */
+export interface AiChatSettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  questionsPerReaderPerDay?: T;
+  questionsPerReaderPerMinute?: T;
+  questionsPerDay?: T;
+  tokensPerDay?: T;
+  similarityThreshold?: T;
+  maxSources?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

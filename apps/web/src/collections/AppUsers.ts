@@ -82,6 +82,14 @@ export const AppUsers: CollectionConfig = {
       access: { read: neverPublic, update: neverPublic, create: neverPublic },
       admin: { hidden: true },
     },
+    // AI chat (api-contract §10): when the reader confirmed being 18 or older. Set only by the server
+    // (POST /api/v1/chat/consent); never writable through the API. Nullable, so older app versions keep working.
+    {
+      name: 'aiChatConsentAt',
+      type: 'date',
+      access: { update: neverPublic, create: neverPublic },
+      admin: { readOnly: true, description: 'When the reader confirmed 18+ for the AI chat.' },
+    },
   ],
   timestamps: true,
 }

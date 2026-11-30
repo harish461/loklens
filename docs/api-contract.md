@@ -468,7 +468,8 @@ available.
 - When no article is relevant enough, the server sends `meta` with `sources: []`, a fixed "not found" text in the
   reader's language and `done` with `finishReason: 'not_found'`, without calling the AI model.
 - The server keeps no chat transcript. It logs, per question: reader id, time, model, token counts, latency and
-  outcome, for cost control (`ai-usage`, staff only). The question text is not stored.
+  outcome, for cost control (`ai-usage`, staff only). The question text is not stored. Deleting the account (§7) keeps
+  these rows for the cost totals but removes the link to the reader.
 - Every answer is generated: clients show a short note such as "AI द्वारा तैयार, गलती हो सकती है" under it.
 - Hard limits: 45 s per answer, about 600 output tokens. Closing the connection cancels the answer.
 

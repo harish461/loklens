@@ -16,7 +16,8 @@ name: loklens-dev
 
 services:
   db:
-    image: postgres:16-alpine
+    # Postgres 16 with pgvector (same data format as postgres:16), needed by the AI chat migration.
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-loklens}
