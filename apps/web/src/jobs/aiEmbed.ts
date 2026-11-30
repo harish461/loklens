@@ -1,7 +1,13 @@
 import type { TaskConfig } from 'payload'
 
-import { getEmbeddingProvider, isAiConfigured } from '@/lib/ai'
-import { findArticlesToEmbed, removeOrphanChunks, syncArticleEmbeddings } from '@/lib/chat/embeddings'
+import { AiError, getEmbeddingProvider, isAiConfigured } from '@/lib/ai'
+import {
+  acquireLease,
+  findArticlesToEmbed,
+  releaseLease,
+  removeOrphanChunks,
+  syncArticleEmbeddings,
+} from '@/lib/chat/embeddings'
 
 /**
  * AI chat embedding jobs (lib/chat/embeddings.ts), on their own `ai` queue so a slow or rate-limited AI call never
@@ -35,6 +41,8 @@ export const articleEmbedTask: TaskConfig<{ input: { articleId: number }; output
  */
 const BACKFILL_MAX_CHUNKS = 60
 const BACKFILL_MAX_ARTICLES = 15
+/** Longer than any run (≤ 15 articles, each with ≤ 3 attempts of ≤ 65 s waits); expires by itself after a crash. */
+const BACKFILL_LEASE_SECONDS = 15 * 60
 
 /** Embeds published articles that are missing or changed since they were indexed, and removes orphaned chunks. */
 export const articleEmbedBackfillTask: TaskConfig<{
@@ -54,20 +62,33 @@ export const articleEmbedBackfillTask: TaskConfig<{
   handler: async ({ req }) => {
     const output = { embedded: 0, chunks: 0, removed: 0, remaining: false }
     if (!isAiConfigured()) return { output }
-    const provider = getEmbeddingProvider()
-    output.removed = await removeOrphanChunks(req.payload)
-    const ids = await findArticlesToEmbed(req.payload, provider.model, BACKFILL_MAX_ARTICLES + 1)
-    output.remaining = ids.length > BACKFILL_MAX_ARTICLES
-    for (const id of ids.slice(0, BACKFILL_MAX_ARTICLES)) {
-      if (output.chunks >= BACKFILL_MAX_CHUNKS) {
-        output.remaining = true
-        break
+    // One backfill at a time: a run waiting out a rate limit can outlast the 2-minute schedule (dev, 2026-11-30).
+    if (!(await acquireLease(req.payload, BACKFILL_LEASE_SECONDS))) return { output: { ...output, remaining: true } }
+    try {
+      const provider = getEmbeddingProvider()
+      output.removed = await removeOrphanChunks(req.payload)
+      const ids = await findArticlesToEmbed(req.payload, provider.model, BACKFILL_MAX_ARTICLES + 1)
+      output.remaining = ids.length > BACKFILL_MAX_ARTICLES
+      for (const id of ids.slice(0, BACKFILL_MAX_ARTICLES)) {
+        if (output.chunks >= BACKFILL_MAX_CHUNKS) {
+          output.remaining = true
+          break
+        }
+        try {
+          const result = await syncArticleEmbeddings(req.payload, id, { req, provider })
+          if (result.action === 'embedded') {
+            output.embedded += 1
+            output.chunks += result.chunks
+          }
+        } catch (err) {
+          // One bad article must not block the rest; a quota error ends this run (the next run continues).
+          output.remaining = true
+          req.payload.logger.warn({ err }, `[ai] backfill: article ${id} failed`)
+          if (err instanceof AiError && err.code === 'rate_limited') break
+        }
       }
-      const result = await syncArticleEmbeddings(req.payload, id, { req, provider })
-      if (result.action === 'embedded') {
-        output.embedded += 1
-        output.chunks += result.chunks
-      }
+    } finally {
+      await releaseLease(req.payload)
     }
     if (output.embedded || output.removed) {
       req.payload.logger.info(`[ai] backfill: ${output.embedded} article(s), ${output.chunks} chunk(s), ${output.removed} orphan chunk(s) removed${output.remaining ? ', more to do' : ''}`)
