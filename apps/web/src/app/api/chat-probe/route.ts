@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 
 /**
- * TEMPORARY Phase 0 probe for the AI chatbot plan (tools/chat-spike/05-stream-probe.mjs). Remove after the test.
+ * TEMPORARY Phase 0 probe for the AI chatbot plan (apps/web/scripts/stream-probe.mjs). Remove after the test.
  *
  * Answers one question: does a streamed response reach the client in pieces through Hostinger and Cloudflare,
  * or is it buffered until the end? It sends `count` small events `intervalMs` apart. No AI call, no database.
@@ -17,10 +17,12 @@ export const runtime = 'nodejs'
 
 const MAX_TOTAL_MS = 60_000
 
-function secretMatches(given: string | null): boolean {
-  const expected = process.env.CHAT_PROBE_SECRET
+/** The configured secret, trimmed (hosting panels easily add a space or line break). Empty = probe off. */
+const configuredSecret = () => (process.env.CHAT_PROBE_SECRET ?? '').trim()
+
+function secretMatches(expected: string, given: string | null): boolean {
   if (!expected || !given) return false
-  const a = Buffer.from(given)
+  const a = Buffer.from(given.trim())
   const b = Buffer.from(expected)
   return a.length === b.length && timingSafeEqual(a, b)
 }
@@ -31,8 +33,14 @@ function intParam(value: string | null, fallback: number, min: number, max: numb
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!process.env.CHAT_PROBE_SECRET || !secretMatches(req.headers.get('x-probe-secret'))) {
-    return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+  const expected = configuredSecret()
+  if (!secretMatches(expected, req.headers.get('x-probe-secret'))) {
+    // x-probe-state tells the tester which side is wrong: "off" = the site has no secret, "denied" = it has one
+    // and the request's differs. It reveals whether a secret is set, never its value; the route is temporary.
+    return new Response('Not found', {
+      status: 404,
+      headers: { 'Cache-Control': 'no-store', 'x-probe-state': expected ? 'denied' : 'off' },
+    })
   }
   const params = new URL(req.url).searchParams
   const intervalMs = intParam(params.get('intervalMs'), 500, 50, 5_000)
