@@ -8,6 +8,7 @@ import {
   removeOrphanChunks,
   syncArticleEmbeddings,
 } from '@/lib/chat/embeddings'
+import { pruneRateLimits } from '@/lib/chat/limits'
 
 /**
  * AI chat embedding jobs (lib/chat/embeddings.ts), on their own `ai` queue so a slow or rate-limited AI call never
@@ -67,6 +68,7 @@ export const articleEmbedBackfillTask: TaskConfig<{
     try {
       const provider = getEmbeddingProvider()
       output.removed = await removeOrphanChunks(req.payload)
+      await pruneRateLimits(req.payload) // chat counters older than two days
       const ids = await findArticlesToEmbed(req.payload, provider.model, BACKFILL_MAX_ARTICLES + 1)
       output.remaining = ids.length > BACKFILL_MAX_ARTICLES
       for (const id of ids.slice(0, BACKFILL_MAX_ARTICLES)) {
