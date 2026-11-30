@@ -9,6 +9,7 @@ import { buildConfig, type Config } from 'payload'
 import sharp from 'sharp'
 
 import { isEditorOrAdmin, type MaybeUser } from './access'
+import { AiUsage } from './collections/AiUsage'
 import { Articles } from './collections/Articles'
 import { Categories } from './collections/Categories'
 import { EPapers } from './collections/EPapers'
@@ -27,6 +28,7 @@ import { Videos } from './collections/Videos'
 import { Footage } from './collections/Footage'
 import { YoutubePostEvents, YoutubePosts } from './collections/YoutubePosts'
 import { newsEditor } from './fields/richText'
+import { AiChatSettings } from './globals/AiChatSettings'
 import { Navigation } from './globals/Navigation'
 import { SiteSettings } from './globals/SiteSettings'
 import { Ticker } from './globals/Ticker'
@@ -246,8 +248,10 @@ export default buildConfig({
     Footage,
     YoutubePosts,
     YoutubePostEvents,
+    // AI news chat (api-contract §10): usage log, admins only.
+    AiUsage,
   ],
-  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings],
+  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings, AiChatSettings],
   plugins: [
     s3Storage({
       enabled: s3.enabled,
