@@ -110,6 +110,7 @@ interface ApiError { error: { code: 'NOT_FOUND' | 'BAD_REQUEST' | 'SERVER_ERROR'
 | — (web only) | `listForFeed(category?)` | `ArticleCard[]` (RSS, latest 50) |
 
 Deferred to later versions: locations endpoints, `POST /api/v1/devices` (push, Phase 6).
+AI news chat (signed-in readers, POST, streamed): see §10.
 
 ### `listArticles` / `GET /api/v1/articles` query parameters
 | Param | Type | Default | Notes |
@@ -189,7 +190,7 @@ interface NavItem { label: string; url: string }
 | Found | 200 | the shape |
 | Unknown id/slug, or unpublished | 404 | `ApiError` |
 | Bad query | 400 | `ApiError` |
-| Rate limited | 429 | sent by **Cloudflare** rate-limiting rules (app does not count requests) |
+| Rate limited | 429 | sent by **Cloudflare** rate-limiting rules (app does not count requests), except AI chat (§10), which the app limits per reader |
 
 `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` on v1 GETs; search `s-maxage=30`.
 Publishing purges affected URLs (architecture §4). CORS: v1 GETs allow any origin (read-only, public data).
@@ -239,6 +240,7 @@ skipped, never crash the renderer.
 | v1 draft 2 | 2026-11-09 | QA fixes: published-only enforcement, IST serializer, fallback images, cursor pagination, byline rule, sanitising, extra web helpers, Cloudflare rate limits, deferred locations/devices |
 | v1 draft 3 | 2026-11-09 | No content migration: legacy URLs return 410 unless an editor adds a Redirect |
 | v1 draft 4 | 2026-11-09 | Backend implementation (`apps/web/src/lib/data`), decisions made while implementing: invalid query values (page, pageSize, cursor, flag, q, hours, slugs) throw `BadRequestError` (map with `toApiError` → 400); an unknown category/tag/author filter returns an empty list, while single-item helpers return `null`; `search` is not cached (architecture §4); other helpers use `unstable_cache` with the architecture tags plus `settings` on article reads and a 300 s safety net; `sections` lists every `showInNav` category, empty ones included; `latest` is not filtered by `featured`; `listSitemapEntries` URLs, `EPaper.pdfUrl` and `Image.url` are absolute when `NEXT_PUBLIC_SITE_URL` is set; a video without its own thumbnail gets the YouTube `hqdefault` image with `isFallback: false`; raw REST `GET /api/users` never returns `email`, `role`, or session data to anonymous clients |
+| v1 draft 12 | 2026-11-30 | **Proposal** — AI news chat (§10): `GET /api/v1/chat/status`, `POST /api/v1/chat/consent`, `POST /api/v1/chat` (SSE stream or `?stream=0` JSON), signed-in app-users who confirmed 18+, per-reader daily limit, error codes `CONSENT_REQUIRED`, `TOO_MANY_REQUESTS`, `AI_UNAVAILABLE`. Chat is the one v1 route the app itself rate-limits. Not implemented yet. (If the multilingual proposal lands first as draft 12, this becomes draft 13.) |
 | v1 draft 11 | 2026-11-27 | YouTube Studio (§9), **internal only**: new staff-only collections `footage`, `youtube-posts`, `youtube-post-events` and global `youtube-settings`, the post status values and the YouTube field limits. `POST /api/cron` gains `?queue=youtube`, and the plain call runs only the `default` queue. No `/api/v1` shape or route changes. |
 | v1 draft 10 | 2026-11-27 | Account deletion (§7): `POST /api/v1/me/delete` with `{ confirm: 'DELETE', password? }` deletes the reader, their sessions, push devices, deliveries and events. Website page `/account/delete` for Google Play. |
 | v1 draft 9 | 2026-11-26 | Push notifications (§8): device registration, per-device preferences, open events; payload `data` and deep link; "accepted" vs "handed to Android/iOS" reporting. New internal collections `push-devices`, `push-notifications`, `push-deliveries`, `push-events` and the article field `pushOnPublish` are never exposed on the public read API. |
@@ -402,3 +404,88 @@ with the env switch off the admin screens show "बंद है".
 **Environment (names only):** `YOUTUBE_STUDIO_ENABLED`, `YOUTUBE_OAUTH_CLIENT_ID`,
 `YOUTUBE_OAUTH_CLIENT_SECRET`, `YOUTUBE_OAUTH_REFRESH_TOKEN`, `FOOTAGE_S3_BUCKET`, and optionally
 `YOUTUBE_CHUNK_MB` (default 8) and `YOUTUBE_AI_ENABLED`. The footage bucket uses the existing `S3_*` credentials.
+
+## 10. AI news chat — draft v12 (proposal, not built yet)
+
+Readers ask questions in Hindi, English or Hinglish; the answer is written **only** from published LokLens
+articles found by vector search (retrieval-augmented generation), with numbered links to those articles. Plan and
+Phase 0 measurements: `tools/chat-spike/README.md`.
+
+**Who may chat:** signed-in app-users only (`Authorization: JWT <token>` as in §7, or the website session cookie),
+who have confirmed once that they are 18 or older. Google's Gemini API terms do not allow API clients that are
+likely to be used by people under 18, so anonymous chat is not offered.
+
+| HTTP | Purpose | Auth | Body → Response |
+|---|---|---|---|
+| `GET /api/v1/chat/status` | Is chat on, has this reader confirmed 18+, how many questions are left today | JWT | → `ChatStatus` |
+| `POST /api/v1/chat/consent` | Record the 18+ confirmation (once per account) | JWT | `{ confirmAdult: true }` → `ChatStatus` |
+| `POST /api/v1/chat` | Ask a question; the answer streams | JWT + consent | `ChatRequest` → `text/event-stream` (or JSON with `?stream=0`) |
+
+```ts
+interface ChatStatus {
+  enabled: boolean              // global switch (admin) and server configuration
+  consented: boolean            // 18+ confirmed
+  remainingToday: number        // questions left for this reader today (India day)
+}
+
+interface ChatRequest {
+  message: string               // 1–500 characters after trimming, NFC-normalised
+  history?: ChatTurn[]          // the last ≤ 4 turns shown on screen, oldest first (the server stores no chats)
+  articleId?: number            // optional: "ask about this article" from an article page
+}
+interface ChatTurn { role: 'user' | 'assistant'; text: string }   // text ≤ 1,000 characters each
+
+type ChatLanguage = 'hi' | 'en' | 'hinglish'   // detected on the server from the reader's own words
+
+interface ChatSource {
+  n: number                     // the number the answer cites as [n]
+  id: number
+  title: string
+  url: string                   // absolute article URL
+  publishedAt: string           // ISO 8601, IST offset (§1)
+  image: Image | null
+}
+```
+
+**Stream format** (`Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-store,
+no-transform`, `X-Accel-Buffering: no`). Events, in order:
+
+| Event | `data` (JSON) | When |
+|---|---|---|
+| `meta` | `{ language: ChatLanguage; sources: ChatSource[] }` | first, before any text |
+| `delta` | `{ text: string }` | zero or more times; concatenate in order |
+| `done` | `{ finishReason: 'stop' \| 'length' \| 'not_found' \| 'blocked'; remainingToday: number }` | last event on success |
+| `error` | `{ code: ChatErrorCode; message: string }` | instead of `done` if the answer fails mid-stream; `message` is Hindi |
+
+`?stream=0` returns the same content as one JSON body:
+`{ language, sources, answer: string, finishReason, remainingToday }`. Clients use it only when streaming is not
+available.
+
+**Rules:**
+- Answers use only the retrieved sources and cite them as `[n]`. Clients turn `[n]` into a link to `sources[n-1]`
+  and show only sources that are actually cited. Answers are plain text: clients never render them as HTML or
+  Markdown links.
+- When no article is relevant enough, the server sends `meta` with `sources: []`, a fixed "not found" text in the
+  reader's language and `done` with `finishReason: 'not_found'`, without calling the AI model.
+- The server keeps no chat transcript. It logs, per question: reader id, time, model, token counts, latency and
+  outcome, for cost control (`ai-usage`, staff only). The question text is not stored.
+- Every answer is generated: clients show a short note such as "AI द्वारा तैयार, गलती हो सकती है" under it.
+- Hard limits: 45 s per answer, about 600 output tokens. Closing the connection cancels the answer.
+
+**Errors** (JSON `ApiError` before the stream starts; the `error` event after):
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `BAD_REQUEST` | empty or too-long message, bad history |
+| 401 | `UNAUTHORIZED` | not signed in |
+| 403 | `CONSENT_REQUIRED` | 18+ not confirmed yet |
+| 429 | `TOO_MANY_REQUESTS` | daily or per-minute limit reached; `Retry-After` header in seconds |
+| 503 | `AI_UNAVAILABLE` | chat switched off, daily budget used up, or the AI provider is down |
+| 500 | `SERVER_ERROR` | anything else (no internal details) |
+
+`ChatErrorCode` is one of these codes. Chat responses are never cached (`no-store`). Only GET, POST and OPTIONS are
+served; the website calls the same routes on the same origin, so no CORS headers are added.
+
+**Mobile (Expo):** the app reads the stream with `fetch` from `expo/fetch` and `response.body.getReader()`, splits
+events on blank lines and parses each `data:` line as JSON. No API key is ever in the app or the website bundle:
+the AI provider is called only from the server.
