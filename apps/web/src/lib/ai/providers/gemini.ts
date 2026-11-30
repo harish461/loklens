@@ -126,32 +126,40 @@ function checkVectors(vectors: (number[] | undefined)[]): number[][] {
 
 // ---- providers -----------------------------------------------------------------------------------------
 
-export class GeminiProvider implements ChatProvider, EmbeddingProvider {
-  readonly id = 'gemini'
-  readonly dimensions = EMBEDDING_DIMENSIONS
-  private clientPromise: Promise<GeminiClientLike> | null
+/** One SDK client per configuration, shared by the chat and embedding providers. */
+class GeminiClientHolder {
+  private promise: Promise<GeminiClientLike> | null
 
   constructor(private readonly options: GeminiOptions) {
     if (!options.apiKey && !options.client) throw new AiError('config', 'GEMINI_API_KEY is not set.')
-    this.clientPromise = options.client ? Promise.resolve(options.client) : null
+    this.promise = options.client ? Promise.resolve(options.client) : null
   }
+
+  get(): Promise<GeminiClientLike> {
+    assertServer()
+    this.promise ??= realClient(this.options.apiKey)
+    return this.promise
+  }
+}
+
+/**
+ * Chat and embeddings are separate objects because each reports its own `model` (the usage log and
+ * `article_chunks.embed_model` must name the embedding model, not the chat model).
+ */
+export class GeminiChatProvider implements ChatProvider {
+  readonly id = 'gemini'
+
+  constructor(
+    private readonly options: GeminiOptions,
+    private readonly holder: GeminiClientHolder,
+  ) {}
 
   get model(): string {
     return this.options.model
   }
 
-  get embeddingModel(): string {
-    return this.options.embeddingModel
-  }
-
-  private client(): Promise<GeminiClientLike> {
-    assertServer()
-    this.clientPromise ??= realClient(this.options.apiKey)
-    return this.clientPromise
-  }
-
   async *streamChat(request: ChatRequest): AsyncIterable<ChatEvent> {
-    const client = await this.client()
+    const client = await this.holder.get()
     // Only opening the stream is retried: once text has gone to the reader, a retry would repeat it.
     const stream = await withRetry(
       () =>
@@ -186,9 +194,23 @@ export class GeminiProvider implements ChatProvider, EmbeddingProvider {
       model: last?.modelVersion || this.options.model,
     }
   }
+}
+
+export class GeminiEmbeddingProvider implements EmbeddingProvider {
+  readonly id = 'gemini'
+  readonly dimensions = EMBEDDING_DIMENSIONS
+
+  constructor(
+    private readonly options: GeminiOptions,
+    private readonly holder: GeminiClientHolder,
+  ) {}
+
+  get model(): string {
+    return this.options.embeddingModel
+  }
 
   private async embedTexts(texts: string[], signal?: AbortSignal): Promise<EmbeddingResult> {
-    const client = await this.client()
+    const client = await this.holder.get()
     const vectors: number[][] = []
     for (let i = 0; i < texts.length; i += GEMINI_EMBED_BATCH) {
       const batch = texts.slice(i, i + GEMINI_EMBED_BATCH)
@@ -219,4 +241,10 @@ export class GeminiProvider implements ChatProvider, EmbeddingProvider {
   embedQuery(text: string, signal?: AbortSignal): Promise<EmbeddingResult> {
     return this.embedTexts([queryText(text)], signal)
   }
+}
+
+/** Both Gemini providers for one configuration, sharing one SDK client. */
+export function createGeminiProviders(options: GeminiOptions): { chat: GeminiChatProvider; embeddings: GeminiEmbeddingProvider } {
+  const holder = new GeminiClientHolder(options)
+  return { chat: new GeminiChatProvider(options, holder), embeddings: new GeminiEmbeddingProvider(options, holder) }
 }

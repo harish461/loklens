@@ -473,6 +473,14 @@ available.
 - Every answer is generated: clients show a short note such as "AI द्वारा तैयार, गलती हो सकती है" under it.
 - Hard limits: 45 s per answer, about 600 output tokens. Closing the connection cancels the answer.
 
+**Index (Phase 3, internal):** published articles are split into chunks and embedded into `article_chunks` by
+background jobs on their own `ai` queue: `articleEmbed` after a publish, an edit of a published article or an unpublish
+(drafts are never indexed; deleting an article deletes its chunks), and `articleEmbedBackfill` every 2 minutes for
+published articles without chunks (first run, new embedding model) or changed since they were indexed (edits made on a
+site without `GEMINI_API_KEY`; dev and production share one database). Sites with `CRON_SECRET` run the queue through
+`POST /api/cron?queue=ai` (up to 5 jobs per call); sites without it run it in-process. Nothing is embedded while
+`GEMINI_API_KEY` is unset.
+
 **Errors** (JSON `ApiError` before the stream starts; the `error` event after):
 
 | Status | `code` | Meaning |
