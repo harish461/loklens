@@ -215,10 +215,6 @@
   color: var(--color-text-2);
   font-size: 15.5px;
   line-height: 1.65;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .leadFooter {

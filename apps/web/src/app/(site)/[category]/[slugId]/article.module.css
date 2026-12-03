@@ -357,10 +357,7 @@
   line-height: 21px;
   font-weight: 600;
   color: var(--color-ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   transition: color 0.15s ease;
 }
 
