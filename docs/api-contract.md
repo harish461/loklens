@@ -408,7 +408,9 @@ with the env switch off the admin screens show "बंद है".
 ## 10. AI news chat — draft v12
 
 Status: routes implemented 2026-11-30 (`apps/web/src/app/api/v1/chat/*`, `src/lib/chat/*`); switched off until an admin turns on
-`ai-chat-settings.enabled`. Website page `/ask` implemented (Phase 5; header link shown only where chat is available). App screen still
+`ai-chat-settings.enabled`. Website page `/ask` implemented (Phase 5; header link shown only where chat is available), plus an
+"Ask LokLens-AI" button (bottom right) that opens the same chat in a box on every page; source links open the article page
+inside the site and the box stays open. App screen still
 to come.
 
 Readers ask questions in Hindi, English or Hinglish; the answer is written **only** from published LokLens

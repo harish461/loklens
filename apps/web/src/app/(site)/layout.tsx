@@ -3,6 +3,7 @@ import { Montserrat, Noto_Sans_Devanagari } from 'next/font/google'
 import { Suspense, type ReactNode } from 'react'
 
 import { Footer } from '@/components/layout/Footer'
+import { AskLauncher } from '@/components/ask/AskLauncher'
 import { Header } from '@/components/layout/Header'
 import { SiteLoader } from '@/components/layout/SiteLoader'
 import { isChatAvailable } from '@/lib/chat/status'
@@ -63,6 +64,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <Footer settings={settings} categories={nav} />
+        {/* "Ask LokLens-AI" button: only where the AI chat is available (admin switch + key on this site). */}
+        {aiChat && <AskLauncher />}
       </body>
     </html>
   )
