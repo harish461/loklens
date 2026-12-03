@@ -471,6 +471,12 @@ available.
   Markdown links.
 - When no article is relevant enough, the server sends `meta` with `sources: []`, a fixed "not found" text in the
   reader's language and `done` with `finishReason: 'not_found'`, without calling the AI model.
+- **Time questions (draft v12, 2026-12-03):** when the question names a time — today / yesterday / latest / this week
+  (Hindi, English or Hinglish, e.g. "आज", "kal", "ताज़ा", "latest", "is hafte") — the server takes the sources from
+  LokLens articles published in that period (India time), newest first. With a topic as well ("kal Dehradun mein
+  kya hua") it searches by meaning within that period. If the period has no articles, it uses the newest articles
+  and the answer says so. Answers still come only from LokLens articles; the prompt tells the model today's date.
+  The response shapes do not change.
 - The server keeps no chat transcript. It logs, per question: reader id, time, model, token counts, latency and
   outcome, for cost control (`ai-usage`, staff only). The question text is not stored. Deleting the account (§7) keeps
   these rows for the cost totals but removes the link to the reader.

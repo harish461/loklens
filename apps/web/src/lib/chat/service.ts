@@ -16,8 +16,9 @@ import { absoluteUrl } from '@/lib/data/urls'
 
 import { detectLanguage, type ChatLanguage } from './language'
 import { countQuestion, getChatSettings, secondsUntilIndiaMidnight, siteUsageToday, uncountDay, type ChatSettings } from './limits'
-import { NOT_FOUND_TEXT, SYSTEM_PROMPT, buildUserTurn, type PromptSource } from './prompt'
-import { groupByArticle, retrieveChunks } from './retrieve'
+import { NOT_FOUND_TEXT, SYSTEM_PROMPT, buildUserTurn, type PromptSource, type TurnContext } from './prompt'
+import { groupByArticle, recentChunks, retrieveChunks, type RetrievedChunk } from './retrieve'
+import { detectTimeWindow, indiaDate, periodLabel } from './time'
 
 // ---- contract shapes ----------------------------------------------------------------------------------
 
@@ -232,20 +233,49 @@ export async function prepareChat(input: PrepareInput): Promise<PreparedChat> {
     const language = detectLanguage(request.message)
     const started = Date.now()
 
-    // Retrieval: embed the question, find the nearest published chunks, turn them into numbered sources.
-    let queryVector: number[]
-    try {
-      queryVector = (await embeddings.embedQuery(request.message, input.signal)).vectors[0]
-    } catch (err) {
-      const code = err instanceof AiError ? err.code : 'error'
-      await logChat(payload, { appUserId: appUser.id, outcome: code === 'rate_limited' ? 'rate_limited' : 'error', provider: chat.id, model: chat.model, latencyMs: Date.now() - started, sourceCount: 0, errorCode: `embed:${code}` })
-      throw new ChatError(503, 'AI_UNAVAILABLE', MESSAGES.aiDown, 30)
+    const now = new Date()
+    const time = detectTimeWindow(request.message, now)
+    const context: TurnContext = { today: indiaDate(now) }
+
+    const embedQuestion = async (): Promise<number[]> => {
+      try {
+        return (await embeddings.embedQuery(request.message, input.signal)).vectors[0]
+      } catch (err) {
+        const code = err instanceof AiError ? err.code : 'error'
+        await logChat(payload, { appUserId: appUser.id, outcome: code === 'rate_limited' ? 'rate_limited' : 'error', provider: chat.id, model: chat.model, latencyMs: Date.now() - started, sourceCount: 0, errorCode: `embed:${code}` })
+        throw new ChatError(503, 'AI_UNAVAILABLE', MESSAGES.aiDown, 30)
+      }
     }
-    const chunks = await retrieveChunks(payload, queryVector, {
-      threshold: settings.similarityThreshold,
-      maxChunks: settings.maxSources * 2,
-      articleId: request.articleId,
-    })
+    const byMeaning = (vector: number[], window?: { from: Date; to: Date }, threshold = settings.similarityThreshold) =>
+      retrieveChunks(payload, vector, { threshold, maxChunks: settings.maxSources * 2, articleId: request.articleId, window })
+
+    // Retrieval → numbered sources. Time questions (api-contract §10) choose by date; everything else by meaning.
+    let chunks: RetrievedChunk[]
+    if (time && !time.hasTopic && !request.articleId) {
+      // "kal kya hua", "latest news": the newest articles of the period (no embedding call needed).
+      chunks = await recentChunks(payload, { limit: settings.maxSources, window: time })
+      if (chunks.length) {
+        context.note = `The reader asks about news from ${periodLabel(time)}. The sources are the newest LokLens articles from that period. Give a short overview of the most important ones, newest first, with their dates.`
+      } else {
+        chunks = await recentChunks(payload, { limit: settings.maxSources })
+        context.note = `LokLens has no articles from ${periodLabel(time)}. First say that in one short sentence. Then give a short overview of these newest LokLens articles from earlier dates, newest first, with their dates.`
+      }
+    } else if (time) {
+      // "kal Dehradun mein kya hua": by meaning within the period. Only a slightly lower bar: Phase 0 measured
+      // off-topic questions up to 0.66, so going lower lets unrelated recent articles in.
+      const vector = await embedQuestion()
+      chunks = await byMeaning(vector, time, Math.max(0.6, settings.similarityThreshold - 0.05))
+      if (chunks.length) {
+        context.note = `The reader asks about ${periodLabel(time)}. The sources are LokLens articles from that period that match the question.`
+      } else {
+        chunks = await byMeaning(vector)
+        if (chunks.length) {
+          context.note = `LokLens has no matching articles from ${periodLabel(time)}. First say that in one short sentence. Then answer from these closest matches from other dates and give their dates.`
+        }
+      }
+    } else {
+      chunks = await byMeaning(await embedQuestion())
+    }
     const groups = groupByArticle(chunks).slice(0, settings.maxSources)
     const cards = await listArticleCardsByIds(groups.map((g) => g.articleId))
     const cardById = new Map(cards.map((c) => [c.id, c]))
@@ -258,7 +288,7 @@ export async function prepareChat(input: PrepareInput): Promise<PreparedChat> {
       text: g.text,
     }))
 
-    const events = streamAnswer({ payload, appUserId: appUser.id, chat, request, language, sources, promptSources, remainingToday, started, signal: input.signal })
+    const events = streamAnswer({ payload, appUserId: appUser.id, chat, request, language, sources, promptSources, context, remainingToday, started, signal: input.signal })
     handedOver = true
     return { language, sources, remainingToday, events }
   } finally {
@@ -274,6 +304,7 @@ interface StreamInput {
   language: ChatLanguage
   sources: ChatSource[]
   promptSources: PromptSource[]
+  context: TurnContext
   remainingToday: number
   started: number
   signal?: AbortSignal
@@ -299,7 +330,7 @@ async function* streamAnswer(s: StreamInput): AsyncGenerator<ChatStreamEvent> {
     const signal = s.signal ? AbortSignal.any([s.signal, timeout]) : timeout
     const messages: ChatMessage[] = [
       ...s.request.history.map((t) => ({ role: t.role, text: t.text })),
-      { role: 'user', text: buildUserTurn(s.request.message, s.language, s.promptSources) },
+      { role: 'user', text: buildUserTurn(s.request.message, s.language, s.promptSources, s.context) },
     ]
     let finish: ChatFinishReason = 'stop'
     try {
