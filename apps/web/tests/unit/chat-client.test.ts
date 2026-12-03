@@ -42,6 +42,22 @@ describe('answer rendering helpers', () => {
     expect(citedNumbers('x [2] y [1] z [2] w [9]', 3)).toEqual([2, 1])
   })
 
+  it('understands citation lists like [1, 2] (Gemini writes them for summaries)', () => {
+    expect(splitCitations('A [1, 2]. B [3,9].', 3)).toEqual([
+      { type: 'text', text: 'A ' },
+      { type: 'cite', n: 1 },
+      { type: 'cite', n: 2 },
+      { type: 'text', text: '. B ' },
+      { type: 'cite', n: 3 },
+      { type: 'text', text: '.' },
+    ])
+    expect(citedNumbers('x [3, 1] y [1]', 3)).toEqual([3, 1])
+  })
+
+  it('drops markers that are not sources', () => {
+    expect(answerLines('कल कोई खबर नहीं थी [Context]. आज [1].')).toEqual(['कल कोई खबर नहीं थी. आज [1].'])
+  })
+
   it('reserves the /ask slug so no category or page can take it', () => {
     expect(isReservedSlug('ask')).toBe(true)
   })

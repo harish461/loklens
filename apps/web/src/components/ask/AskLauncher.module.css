@@ -1,0 +1,149 @@
+.launcher {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: 0 6px 20px rgba(12, 84, 141, 0.35);
+  cursor: pointer;
+}
+
+.launcher:hover {
+  background: var(--color-brand-dark);
+}
+
+.launcher:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.launcherOpen {
+  background: var(--color-text-2);
+}
+
+.panel {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + 60px);
+  z-index: 901;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  height: min(640px, calc(100vh - 120px));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-page);
+  box-shadow: 0 12px 40px rgba(15, 23, 32, 0.25);
+  overflow: hidden;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.title {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.full {
+  color: #fff;
+  font-size: 13px;
+  text-decoration: underline;
+  padding: var(--space-2);
+}
+
+.close {
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.close:focus-visible,
+.full:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* Sign-in and consent steps scroll here; the chat step scrolls inside its own thread. */
+  overflow-y: auto;
+}
+
+.loading {
+  padding: var(--space-4);
+  color: var(--color-muted);
+}
+
+/* Phones: a sheet from the bottom, nearly full height; the button stays on top to close it. */
+@media (max-width: 599px) {
+  .launcher {
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
+
+  .panel {
+    right: 0;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 92dvh;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  /* The sheet has its own × button; the launcher would only cover the question box. */
+  .launcherOpen {
+    display: none;
+  }
+}
+
+@media print {
+  .launcher,
+  .panel {
+    display: none;
+  }
+}

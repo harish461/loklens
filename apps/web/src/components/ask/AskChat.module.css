@@ -271,7 +271,7 @@
   gap: var(--space-2);
   align-items: flex-end;
   position: sticky;
-  bottom: calc(var(--bottom-nav-h) + var(--space-2));
+  bottom: var(--space-2);
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -283,6 +283,54 @@
   .form {
     bottom: var(--space-4);
   }
+}
+
+.thread {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Inside the "Ask LokLens-AI" box: the conversation scrolls, the question box stays at the bottom. */
+.panelChat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.panelChat .thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: var(--space-3);
+}
+
+.panelChat .form {
+  position: static;
+  margin: 0 var(--space-2);
+  box-shadow: none;
+}
+
+.panelChat .answer,
+.panelChat .question {
+  font-size: 16px;
+}
+
+.panelChat .footer,
+.panelChat .disclaimer {
+  padding: 0 var(--space-3);
+}
+
+.panelChat .footer {
+  font-size: 13px;
+}
+
+.panelChat .disclaimer {
+  padding-bottom: var(--space-2);
+  font-size: 12px;
 }
 
 .form textarea {
@@ -303,4 +351,8 @@
 .disclaimer {
   color: var(--color-muted);
   font-size: 13px;
+}
+
+.panelPad {
+  padding: var(--space-3);
 }

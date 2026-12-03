@@ -408,7 +408,9 @@ with the env switch off the admin screens show "बंद है".
 ## 10. AI news chat — draft v12
 
 Status: routes implemented 2026-11-30 (`apps/web/src/app/api/v1/chat/*`, `src/lib/chat/*`); switched off until an admin turns on
-`ai-chat-settings.enabled`. Website page `/ask` implemented (Phase 5; header link shown only where chat is available). App screen still
+`ai-chat-settings.enabled`. Website page `/ask` implemented (Phase 5; header link shown only where chat is available), plus an
+"Ask LokLens-AI" button (bottom right) that opens the same chat in a box on every page; source links open the article page
+inside the site and the box stays open. App screen still
 to come.
 
 Readers ask questions in Hindi, English or Hinglish; the answer is written **only** from published LokLens
@@ -471,6 +473,12 @@ available.
   Markdown links.
 - When no article is relevant enough, the server sends `meta` with `sources: []`, a fixed "not found" text in the
   reader's language and `done` with `finishReason: 'not_found'`, without calling the AI model.
+- **Time questions (draft v12, 2026-12-03):** when the question names a time — today / yesterday / latest / this week
+  (Hindi, English or Hinglish, e.g. "आज", "kal", "ताज़ा", "latest", "is hafte") — the server takes the sources from
+  LokLens articles published in that period (India time), newest first. With a topic as well ("kal Dehradun mein
+  kya hua") it searches by meaning within that period. If the period has no articles, it uses the newest articles
+  and the answer says so. Answers still come only from LokLens articles; the prompt tells the model today's date.
+  The response shapes do not change.
 - The server keeps no chat transcript. It logs, per question: reader id, time, model, token counts, latency and
   outcome, for cost control (`ai-usage`, staff only). The question text is not stored. Deleting the account (§7) keeps
   these rows for the cost totals but removes the link to the reader.

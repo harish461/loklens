@@ -25,6 +25,8 @@ export interface RetrieveOptions {
   maxChunks: number
   /** Ask about this article: its best chunks are included regardless of the threshold. */
   articleId?: number
+  /** Only articles published in this period (time questions). */
+  window?: { from: Date; to: Date }
 }
 
 /** How many nearest neighbours the index returns before the per-article cap and threshold are applied. */
@@ -49,11 +51,18 @@ export async function retrieveChunks(payload: Payload, queryVector: number[], op
   const q = sql`${vectorLiteral(queryVector)}::text::${sql.raw(`${schema}.vector`)}`
   const distance = sql.raw(`OPERATOR(${schema}.<=>)`)
   const articleId = Number.isInteger(options.articleId) && (options.articleId as number) > 0 ? (options.articleId as number) : -1
+  // Within a period the candidate set is small, so filter before ordering (exact search, still one query).
+  const inWindow = options.window
+    ? sql`WHERE c."article_id" IN (SELECT a2."id" FROM "articles" a2 WHERE a2."_status" = 'published'
+        AND a2."published_at" >= ${options.window.from.toISOString()}::timestamptz
+        AND a2."published_at" < ${options.window.to.toISOString()}::timestamptz)`
+    : sql``
 
   const res = (await payload.db.drizzle.execute(sql`
     WITH nearest AS (
       SELECT c."article_id", c."chunk_index", c."content", 1 - (c."embedding" ${distance} ${q}) AS similarity
       FROM "article_chunks" c
+      ${inWindow}
       ORDER BY c."embedding" ${distance} ${q}
       LIMIT ${CANDIDATES}
     ),
@@ -84,6 +93,25 @@ export async function retrieveChunks(payload: Payload, queryVector: number[], op
     content: r.content,
     similarity: Number(r.similarity),
   }))
+}
+
+/**
+ * The newest published articles of a period (or overall, without one), newest first: their first chunk, which
+ * starts with the headline and summary. Used for time questions without a topic ("kal kya hua", "latest news").
+ * Similarity is reported as 1 because these are chosen by date, not by meaning.
+ */
+export async function recentChunks(payload: Payload, options: { limit: number; window?: { from: Date; to: Date } }): Promise<RetrievedChunk[]> {
+  const period = options.window
+    ? sql`AND a."published_at" >= ${options.window.from.toISOString()}::timestamptz AND a."published_at" < ${options.window.to.toISOString()}::timestamptz`
+    : sql``
+  const res = (await payload.db.drizzle.execute(sql`
+    SELECT c."article_id", c."chunk_index", c."content"
+    FROM "article_chunks" c
+    JOIN "articles" a ON a."id" = c."article_id" AND a."_status" = 'published'
+    WHERE c."chunk_index" = 0 ${period}
+    ORDER BY a."published_at" DESC NULLS LAST, a."id" DESC
+    LIMIT ${options.limit}`)) as unknown as { rows: { article_id: number; chunk_index: number; content: string }[] }
+  return res.rows.map((r) => ({ articleId: Number(r.article_id), chunkIndex: Number(r.chunk_index), content: r.content, similarity: 1 }))
 }
 
 /**

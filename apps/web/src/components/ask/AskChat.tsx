@@ -8,7 +8,8 @@
  * Answers are rendered as plain text (no HTML, no Markdown links); the only links are the source articles
  * returned by the server. No AI key is ever in the browser: the server calls the AI provider.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { answerLines, citedNumbers, parseSse, splitCitations } from '@/lib/chat/client'
 
@@ -70,7 +71,8 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   return body?.error?.message || fallback
 }
 
-export function AskChat({ articleId }: { articleId?: number }) {
+/** `page`: the /ask page. `panel`: inside the "Ask LokLens-AI" box (own scroll area, compact). */
+export function AskChat({ articleId, variant = 'page' }: { articleId?: number; variant?: 'page' | 'panel' }) {
   const [phase, setPhase] = useState<Phase>('checking')
   const [token, setToken] = useState<string | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
@@ -81,6 +83,7 @@ export function AskChat({ articleId }: { articleId?: number }) {
   const abortRef = useRef<AbortController | null>(null)
   const nextId = useRef(1)
   const listEnd = useRef<HTMLDivElement | null>(null)
+  const thread = useRef<HTMLDivElement | null>(null)
 
   const authHeaders = useCallback((t: string | null = token) => ({ 'Content-Type': 'application/json', ...(t ? { Authorization: `JWT ${t}` } : {}) }), [token])
 
@@ -140,8 +143,10 @@ export function AskChat({ articleId }: { articleId?: number }) {
   }, [loadStatus])
 
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [turns])
+    // In the panel only the conversation scrolls; on the page the window does.
+    if (variant === 'panel' && thread.current) thread.current.scrollTop = thread.current.scrollHeight
+    else if (turns.length) listEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [turns, variant])
 
   async function onSignedIn(newToken: string) {
     writeToken(newToken)
@@ -229,12 +234,15 @@ export function AskChat({ articleId }: { articleId?: number }) {
     void ask(input)
   }
 
-  if (phase === 'checking') return <p className={styles.muted}>लोड हो रहा है…</p>
-  if (phase === 'off') return <p className={styles.panel}>AI चैट अभी उपलब्ध नहीं है। कृपया बाद में फिर आएं।</p>
-  if (phase === 'signed-out') return <SignIn onSignedIn={onSignedIn} notice={notice} />
+  // In the panel the steps before the chat get some breathing room; the chat itself fills the panel.
+  const pad = (node: ReactNode) => (variant === 'panel' ? <div className={styles.panelPad}>{node}</div> : node)
+
+  if (phase === 'checking') return pad(<p className={styles.muted}>लोड हो रहा है…</p>)
+  if (phase === 'off') return pad(<p className={styles.panel}>AI चैट अभी उपलब्ध नहीं है। कृपया बाद में फिर आएं।</p>)
+  if (phase === 'signed-out') return pad(<SignIn onSignedIn={onSignedIn} notice={notice} />)
 
   if (phase === 'consent') {
-    return (
+    return pad(
       <div className={styles.panel}>
         <h2 className={styles.panelTitle}>एक बार पुष्टि करें</h2>
         <p>AI चैट केवल 18 वर्ष या उससे अधिक उम्र के पाठकों के लिए है। जवाब AI द्वारा तैयार होते हैं और उनमें गलती हो सकती है।</p>
@@ -248,7 +256,8 @@ export function AskChat({ articleId }: { articleId?: number }) {
   }
 
   return (
-    <div className={styles.chat}>
+    <div className={variant === 'panel' ? `${styles.chat} ${styles.panelChat}` : styles.chat}>
+      <div className={styles.thread} ref={thread}>
       {articleId && <p className={styles.context}>आप इस खबर के बारे में पूछ रहे हैं। दूसरी खबरों पर भी सवाल पूछ सकते हैं।</p>}
 
       {turns.length === 0 && (
@@ -271,6 +280,7 @@ export function AskChat({ articleId }: { articleId?: number }) {
         ))}
       </ol>
       <div ref={listEnd} />
+      </div>
 
       <form onSubmit={onSubmit} className={styles.form}>
         <label htmlFor="ask-input" className="visually-hidden">
@@ -313,6 +323,30 @@ export function AskChat({ articleId }: { articleId?: number }) {
   )
 }
 
+/**
+ * Link to a source article's own page. Same-site URLs become client-side links, so the chat box (which lives in the
+ * site layout) stays open with its conversation while the reader reads the article.
+ */
+function ArticleLink({ url, className, label, children }: { url?: string; className?: string; label?: string; children: ReactNode }) {
+  if (!url) return <span className={className}>{children}</span>
+  let href = url
+  try {
+    const u = new URL(url, window.location.origin)
+    if (u.origin === window.location.origin) href = u.pathname + u.search
+  } catch {
+    // keep the absolute URL
+  }
+  return href.startsWith('/') ? (
+    <Link href={href} className={className} aria-label={label}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={className} aria-label={label}>
+      {children}
+    </a>
+  )
+}
+
 function Answer({ turn }: { turn: Turn }) {
   if (turn.state === 'thinking') return <p className={styles.muted}>खबरें खोजी जा रही हैं…</p>
   if (turn.state === 'error') return <p className={styles.error}>{turn.error || 'जवाब नहीं मिल सका। कृपया फिर कोशिश करें।'}</p>
@@ -329,9 +363,9 @@ function Answer({ turn }: { turn: Turn }) {
               part.type === 'text' ? (
                 <span key={j}>{part.text}</span>
               ) : (
-                <a key={j} href={turn.sources[part.n - 1]?.url} className={styles.cite} aria-label={`स्रोत ${part.n}`}>
+                <ArticleLink key={j} url={turn.sources[part.n - 1]?.url} className={styles.cite} label={`स्रोत ${part.n}: ${turn.sources[part.n - 1]?.title ?? ''}`}>
                   {part.n}
-                </a>
+                </ArticleLink>
               ),
             )}
           </p>
@@ -343,11 +377,11 @@ function Answer({ turn }: { turn: Turn }) {
         <ul className={styles.sources} aria-label="स्रोत खबरें">
           {shown.map((s) => (
             <li key={s.n}>
-              <a href={s.url}>
+              <ArticleLink url={s.url}>
                 <span className={styles.sourceN}>{s.n}</span>
                 <span className={styles.sourceTitle}>{s.title}</span>
                 <span className={styles.sourceDate}>{dateFormat.format(new Date(s.publishedAt))}</span>
-              </a>
+              </ArticleLink>
             </li>
           ))}
         </ul>
