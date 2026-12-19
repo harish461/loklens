@@ -1,6 +1,6 @@
-import type { CollectionConfig, FieldAccess } from 'payload'
+import type { Access, CollectionConfig, FieldAccess } from 'payload'
 
-import { editorsOnly, isAdmin, isEditorOrAdmin, type MaybeUser } from '../access'
+import { editorsOnly, isAdmin, isEditorOrAdmin, isReporter, staffOnly, type MaybeUser } from '../access'
 import { YT_LIMITS, YT_POST_STATUSES } from '../access/youtube'
 import { createdByField } from '../fields/common'
 import { guardYoutubePost } from '../hooks/youtube'
@@ -12,6 +12,13 @@ import { guardYoutubePost } from '../hooks/youtube'
  */
 const nobody: FieldAccess = () => false
 const editorsField: FieldAccess = ({ req }) => isEditorOrAdmin(req.user as MaybeUser)
+/** Editors and admins: every post. Reporters: only the posts they created (Social Media Studio). */
+const ownPostsOrEditors: Access = ({ req }) => {
+  const u = req.user as MaybeUser
+  if (isEditorOrAdmin(u)) return true
+  if (isReporter(u) && u) return { createdBy: { equals: u.id } }
+  return false
+}
 
 export const YoutubePosts: CollectionConfig = {
   slug: 'youtube-posts',
@@ -23,9 +30,9 @@ export const YoutubePosts: CollectionConfig = {
     hidden: ({ user }) => !isEditorOrAdmin(user as MaybeUser),
   },
   access: {
-    read: editorsOnly,
-    create: editorsOnly,
-    update: editorsOnly,
+    read: ownPostsOrEditors,
+    create: staffOnly,
+    update: ownPostsOrEditors,
     // Only before anything went to YouTube; afterwards a post is cancelled, not deleted.
     delete: ({ req }) =>
       isAdmin(req.user as MaybeUser) ? { status: { in: ['draft', 'pending_review', 'approved', 'cancelled'] } } : false,

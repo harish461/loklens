@@ -18,6 +18,16 @@ export interface PostRow {
   footageTitle: string | null
   reviewNote: string | null
   lastError: string | null
+  /** The post's thumbnail for the list (null when none was chosen). */
+  thumbnailUrl: string | null
+  /** When the video went live on YouTube; null until it has. */
+  publishedAt: string | null
+}
+
+function mediaUrl(v: unknown): string | null {
+  if (!v || typeof v !== 'object') return null
+  const m = v as { url?: string | null; sizes?: { thumb?: { url?: string | null } } }
+  return m.sizes?.thumb?.url ?? m.url ?? null
 }
 
 export interface PostDetail {
@@ -112,6 +122,8 @@ export async function listPosts(payload: Payload, user: User, opts: { statuses?:
     footageTitle: d.footage && typeof d.footage === 'object' ? d.footage.title : null,
     reviewNote: d.reviewNote ?? null,
     lastError: d.lastError ?? null,
+    thumbnailUrl: mediaUrl(d.thumbnail),
+    publishedAt: d.publishedAt ?? null,
   }))
 }
 
@@ -131,9 +143,10 @@ export async function postDetail(payload: Payload, user: User, id: number): Prom
     sort: '-createdAt',
     limit: 50,
     depth: 1,
-    ...as(user),
+    // The post itself was loaded with the user's access above, so its history can be read for the same user.
+    overrideAccess: true,
   })
-  const thumb = d.thumbnail && typeof d.thumbnail === 'object' ? d.thumbnail : null
+  const thumb =d.thumbnail && typeof d.thumbnail === 'object' ? d.thumbnail : null
   return {
     id: d.id,
     status: d.status,

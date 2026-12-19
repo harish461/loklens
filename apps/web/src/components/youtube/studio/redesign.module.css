@@ -1,0 +1,495 @@
+/* Social Media Studio, New post redesign. Mobile first; wider layouts start at 720px. */
+
+.section {
+  display: grid;
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid #e5e7eb;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1a1d24;
+}
+
+.sectionHint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.req {
+  color: #b91c1c;
+}
+
+.optional {
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.counter {
+  font-size: 0.75rem;
+  color: #6b7280;
+  text-align: right;
+}
+
+.errorList {
+  margin: 0;
+  padding: 12px 12px 12px 28px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.publishBar {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+  justify-items: start;
+}
+
+.confirm {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #1a1d24;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+/* Platform cards */
+
+.cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.platformCard {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d9dde3;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.platformCardOn {
+  border-color: #1a1d24;
+  box-shadow: inset 0 0 0 1px #1a1d24;
+}
+
+.platformTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.logoYouTube {
+  background: #ff0000;
+}
+
+.logoFacebook {
+  background: #1877f2;
+}
+
+.logoInstagram {
+  background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af);
+}
+
+.pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pillOk {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pillOff {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.account {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* Format picker */
+
+.formats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .formats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.formatOption {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #d9dde3;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.formatOption:focus-within {
+  outline: 2px solid #1a1d24;
+  outline-offset: 2px;
+}
+
+.formatOptionOn {
+  border-color: #1a1d24;
+  box-shadow: inset 0 0 0 1px #1a1d24;
+}
+
+.ratioBox {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #e5e7eb;
+  color: #374151;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ratioLandscape {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 16 / 9;
+}
+
+.ratioPortrait {
+  width: 90px;
+  aspect-ratio: 9 / 16;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Drop zones (video and thumbnail) */
+
+.dropzone {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #fafbfc;
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzoneOver {
+  border-color: #1a1d24;
+  background: #f1f5f9;
+}
+
+.disabledZone {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Video preview and facts */
+
+.videoBox {
+  display: grid;
+  gap: 12px;
+}
+
+.preview {
+  width: 100%;
+  max-height: 360px;
+  border-radius: 12px;
+  background: #000000;
+}
+
+.previewPortrait {
+  height: 360px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #000000;
+}
+
+.facts {
+  display: grid;
+  gap: 8px 16px;
+  margin: 0;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 720px) {
+  .facts {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.facts dt {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Chip input (tags and hashtags) */
+
+.chipField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid #d9dde3;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chipText {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chipRemove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chipRemove:hover {
+  background: #c7d2fe;
+}
+
+.chipInput {
+  flex: 1 1 160px;
+  min-width: 120px;
+  padding: 6px 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+
+.optionOff {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* My posts */
+
+.postList {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.postCard {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d9dde3;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+@media (min-width: 720px) {
+  .postCard {
+    grid-template-columns: 200px 1fr;
+  }
+}
+
+.postThumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f1f5f9;
+}
+
+.postThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.postBody {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.postTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.postTitle {
+  font-weight: 700;
+  color: #1a1d24;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.postTitle:hover {
+  text-decoration: underline;
+}
+
+.postFacts {
+  display: grid;
+  gap: 8px 16px;
+  margin: 0;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 720px) {
+  .postFacts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.postFacts dt {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.postFacts dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.postError {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+.postActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.logoSmall {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 0.6rem;
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+/* Thumbnail preview: a 16:9 frame so the reporter sees the crop YouTube will show */
+
+.thumbFrame {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f1f5f9;
+}
+
+.thumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

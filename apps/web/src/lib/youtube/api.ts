@@ -113,6 +113,17 @@ export async function getVideoState(videoId: string): Promise<VideoState | null>
   }
 }
 
+/** videos.update: changes the title, description, tags, category, visibility or made-for-kids of a live video (~50 units). */
+export async function updateVideo(videoId: string, resource: { snippet: object; status: object }): Promise<void> {
+  const res = await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status', {
+    method: 'PUT',
+    headers: { Authorization: await auth(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: videoId, ...resource }),
+    signal: AbortSignal.timeout(60_000),
+  })
+  if (!res.ok) await fail(res, 'videos.update')
+}
+
 /** thumbnails.set (~50 quota units). Needs a verified channel. */
 export async function setThumbnail(videoId: string, jpeg: Uint8Array): Promise<void> {
   const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}`, {

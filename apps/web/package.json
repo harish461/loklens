@@ -48,6 +48,7 @@
     "jose": "5.10.0",
     "lexical": "0.50.0",
     "lucide-react": "1.72.0",
+    "mediabunny": "1.66.5",
     "next": "16.4.5",
     "nodemailer": "^10.6.0",
     "payload": "3.93.0",

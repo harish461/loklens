@@ -12,6 +12,8 @@ import * as migration_20261128_071732_youtube_publisher from './20261128_071732_
 import * as migration_20261128_112452_footage_image_hashtags from './20261128_112452_footage_image_hashtags';
 import * as migration_20261130_084142_ai_chat from './20261130_084142_ai_chat';
 import * as migration_20261130_091026_ai_embed_jobs from './20261130_091026_ai_embed_jobs';
+import * as migration_20261218_073741_youtube_connection from './20261218_073741_youtube_connection';
+import * as migration_20261218_114022_social_publications_and_meta from './20261218_114022_social_publications_and_meta';
 
 export const migrations = [
   {
@@ -83,5 +85,15 @@ export const migrations = [
     up: migration_20261130_091026_ai_embed_jobs.up,
     down: migration_20261130_091026_ai_embed_jobs.down,
     name: '20261130_091026_ai_embed_jobs'
+  },
+  {
+    up: migration_20261218_073741_youtube_connection.up,
+    down: migration_20261218_073741_youtube_connection.down,
+    name: '20261218_073741_youtube_connection',
+  },
+  {
+    up: migration_20261218_114022_social_publications_and_meta.up,
+    down: migration_20261218_114022_social_publications_and_meta.down,
+    name: '20261218_114022_social_publications_and_meta'
   },
 ];

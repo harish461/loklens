@@ -18,8 +18,9 @@ import sharp from 'sharp'
 
 import { approvalStillValid } from '@/access/youtube'
 import { readFootageRange, readMediaObject } from '@/lib/footage/storage'
-import { GoogleAuthError, googleOAuthProblems } from '@/lib/google/oauth'
-import type { Footage, Media, YoutubePost } from '@/payload-types'
+import { storedRefreshToken } from '@/lib/google/connection'
+import { GoogleAuthError, googleOAuthProblems, withYoutubeConnection } from '@/lib/google/oauth'
+import type { Footage, Media, YoutubePost, YoutubeSetting } from '@/payload-types'
 
 import { createUploadSession, getVideoState, putChunk, queryUpload, setThumbnail, YoutubeApiError } from './api'
 import { youtubeStudioEnabled } from './flags'
@@ -106,11 +107,28 @@ async function nextPost(c: Ctx): Promise<YoutubePost | null> {
 export async function runPublisherStep(payload: Payload, opts: { req?: PayloadRequest; now?: () => Date; budgetMs?: number } = {}): Promise<StepResult> {
   if (!youtubeStudioEnabled()) return { action: 'idle', reason: 'YOUTUBE_STUDIO_ENABLED is off' }
   const settings = await payload.findGlobal({ slug: 'youtube-settings', depth: 0, overrideAccess: true, req: opts.req })
-  if (!settings.enabled) return { action: 'idle', reason: 'uploads are switched off in YouTube settings' }
-  const missing = googleOAuthProblems()
+  let refreshToken: string | null
+  try {
+    refreshToken = await storedRefreshToken(payload, opts.req)
+  } catch {
+    return { action: 'idle', reason: 'the stored YouTube connection cannot be read; reconnect it' }
+  }
+  // A reporter's connection is the switch: once the LokLens channel is connected, uploads run without the admin
+  // setting. Without a connection, the admin switch still applies (env fallback).
+  if (!refreshToken && !settings.enabled) return { action: 'idle', reason: 'no YouTube channel is connected' }
+  const missing = googleOAuthProblems(Boolean(refreshToken))
   if (missing.length) return { action: 'idle', reason: `missing ${missing.join(', ')}` }
+  // Uploads go through the connected LokLens channel; without one, the env fallback is used.
+  if (refreshToken) return withYoutubeConnection(refreshToken, () => publishOne(payload, opts, settings))
+  return publishOne(payload, opts, settings)
+}
 
-  const c: Ctx = { payload, req: opts.req, now: opts.now ?? (() => new Date()), started: Date.now(), budgetMs: opts.budgetMs ?? 40_000 }
+async function publishOne(
+  payload: Payload,
+  opts: { req?: PayloadRequest; now?: () => Date; budgetMs?: number },
+  settings: YoutubeSetting,
+): Promise<StepResult> {
+  const c: Ctx ={ payload, req: opts.req, now: opts.now ?? (() => new Date()), started: Date.now(), budgetMs: opts.budgetMs ?? 40_000 }
   const post = await nextPost(c)
   if (!post) return { action: 'idle', reason: 'nothing to do' }
   if (!(await claim(payload, post.id))) return { action: 'busy', postId: post.id }

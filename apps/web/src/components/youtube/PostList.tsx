@@ -6,14 +6,14 @@ import { formatIst, PRIVACY_LABEL, STATUS_LABEL, STATUS_TONE } from './labels'
 import s from './studio.module.css'
 
 /** Post rows; the title links to the editor or the review panel. */
-export function PostList({ rows, linkTo, empty }: { rows: PostRow[]; linkTo: 'edit' | 'review'; empty: string }) {
+export function PostList({ rows, linkTo, empty, base = '/admin/youtube' }: { rows: PostRow[]; linkTo: 'edit' | 'review'; empty: string; base?: string }) {
   if (rows.length === 0) return <p className={s.empty}>{empty}</p>
   return (
     <ul className={s.list}>
       {rows.map((r) => (
         <li key={r.id} className={s.row}>
           <div className={s.rowMain}>
-            <Link className={s.rowTitle} href={`/admin/youtube?tab=${linkTo}&id=${r.id}`}>
+            <Link className={s.rowTitle} href={`${base}?tab=${linkTo}&id=${r.id}`}>
               {r.title}
             </Link>
             <div className={s.meta}>

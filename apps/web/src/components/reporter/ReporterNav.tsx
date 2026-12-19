@@ -8,12 +8,12 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
   FilePlus2,
   LayoutGrid,
   LogOut,
   Menu,
   Newspaper,
+  Share2,
   UserRound,
   X,
 } from 'lucide-react'
@@ -71,7 +71,7 @@ export function ReporterNav({ userName, userInitials, designation, pendingCount,
       isActive: (p) => p.startsWith('/reporter/articles/new'),
     },
     ...(showFootage
-      ? [{ label: 'Video Footage', href: '/reporter/footage', icon: <Clapperboard size={18} />, isActive: (p: string) => p.startsWith('/reporter/footage') }]
+      ? [{ label: 'Social Media Studio', href: '/reporter/social', icon: <Share2 size={18} />, isActive: (p: string) => p.startsWith('/reporter/social') || p.startsWith('/reporter/footage') }]
       : []),
     { label: 'Profile', href: '/reporter/profile', icon: <UserRound size={18} />, isActive: (p) => p.startsWith('/reporter/profile') },
   ]

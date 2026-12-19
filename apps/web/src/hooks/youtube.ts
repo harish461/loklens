@@ -2,6 +2,7 @@ import { APIError, type CollectionBeforeChangeHook } from 'payload'
 
 import type { MaybeUser } from '../access/roles'
 import { orientationOf, planYoutubePostChange, type FootageFacts } from '../access/youtube'
+import { youtubeMaxPrivacy } from '../lib/youtube/flags'
 import { relId } from './revalidate'
 
 /** True only for writes made by the YouTube publisher job (it passes `context: { youtubeJob: true }`). */
@@ -17,6 +18,14 @@ export function isYoutubeJob(context: unknown): boolean {
 export const guardYoutubePost: CollectionBeforeChangeHook = async ({ data, originalDoc, operation, req, context }) => {
   const stored = operation === 'update' ? (originalDoc as Record<string, unknown> | undefined) : undefined
   const incoming = data as Record<string, unknown>
+  // A reporter's edit of a live video: liveEditActions has already checked ownership, the post's status and the
+  // metadata, and YouTube has accepted the change. Only the live metadata may change, and the post stays published.
+  if (operation === 'update' && (context as { youtubeLiveEdit?: unknown } | undefined)?.youtubeLiveEdit === true) {
+    if (stored?.status !== 'published' || (incoming.status !== undefined && incoming.status !== 'published')) {
+      throw new APIError('Only a live post can be edited this way.', 400, undefined, true)
+    }
+    return { ...incoming, status: 'published' }
+  }
   const targetStatus = incoming.status ?? stored?.status
   let footage: FootageFacts | null = null
   if (targetStatus === 'pending_review' || targetStatus === 'approved' || incoming.footage !== undefined) {
@@ -39,6 +48,7 @@ export const guardYoutubePost: CollectionBeforeChangeHook = async ({ data, origi
     data: incoming,
     originalDoc: stored,
     footage,
+    maxPrivacy: youtubeMaxPrivacy(),
   })
   if (violations.length > 0) throw new APIError(violations.join(' '), 400, undefined, true)
   return { ...incoming, ...set }

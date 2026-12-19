@@ -1,0 +1,20 @@
+{
+  "name": "@loklens/chat-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 0 throwaway measurements for the Gemini news chatbot. Not part of the app or its build.",
+  "scripts": {
+    "sdk": "node 01-sdk-surface.mjs",
+    "chat": "node --env-file-if-exists=.env 02-chat-stream.mjs",
+    "embed": "node --env-file-if-exists=.env 03-embeddings.mjs",
+    "pgvector": "node --env-file-if-exists=../../apps/web/.env --env-file-if-exists=.env 04-pgvector.mjs",
+    "stream-probe": "node --env-file-if-exists=.env ../../apps/web/scripts/stream-probe.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "3.6.1",
+    "pg": "8.16.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

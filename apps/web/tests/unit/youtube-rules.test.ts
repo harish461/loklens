@@ -137,9 +137,98 @@ describe('approval hash', () => {
   })
 })
 
+describe('planYoutubePostChange: reporters publish their own posts (Social Media Studio)', () => {
+  const ownFootage = { ...readyFootage, createdBy: 3 }
+  const otherFootage = { ...readyFootage, createdBy: 9 }
+  const rplan = (input: Partial<YtChangeInput>) =>
+    planYoutubePostChange({ user: reporter, isJob: false, operation: 'update', data: {}, now: NOW, footage: ownFootage, maxPrivacy: 'public', ...input })
+  const ownDraft = (extra: Record<string, unknown> = {}) => ({ id: 6, ...basePost, status: 'draft', createdBy: 3, ...extra })
+
+  it('a reporter creates a draft, or publishes at once when the post is complete', () => {
+    const d = planYoutubePostChange({ user: reporter, isJob: false, operation: 'create', data: basePost, footage: ownFootage, now: NOW, maxPrivacy: 'public' })
+    expect(d.violations).toEqual([])
+    expect(d.set.status).toBe('draft')
+    const p = planYoutubePostChange({ user: reporter, isJob: false, operation: 'create', data: { ...basePost, status: 'approved' }, footage: ownFootage, now: NOW, maxPrivacy: 'public' })
+    expect(p.violations).toEqual([])
+    expect(p.set.status).toBe('approved')
+    expect(p.set.approvedBy).toBe(3)
+  })
+
+  it('publishing needs no admin: the reporter is stamped with who and what was published', () => {
+    const r = rplan({ originalDoc: ownDraft(), data: { status: 'approved' } })
+    expect(r.violations).toEqual([])
+    expect(r.set.status).toBe('approved')
+    expect(r.set.approvedBy).toBe(3)
+    expect(r.set.approvedHash).toBe(approvalHash({ ...ownDraft(), status: 'approved' }))
+  })
+
+  it('while YOUTUBE_MAX_PRIVACY is unlisted, a reporter cannot publish public', () => {
+    const cap = { maxPrivacy: 'unlisted' as const }
+    const pub = rplan({ ...cap, originalDoc: ownDraft({ privacyStatus: 'public' }), data: { status: 'approved' } })
+    expect(pub.violations.join()).toMatch(/at most right now/)
+    expect(rplan({ ...cap, originalDoc: ownDraft({ privacyStatus: 'unlisted' }), data: { status: 'approved' } }).violations).toEqual([])
+    expect(rplan({ ...cap, originalDoc: ownDraft({ privacyStatus: 'private' }), data: { status: 'approved' } }).violations).toEqual([])
+  })
+
+  it('while the cap is not public, a reporter cannot schedule a video', () => {
+    const scheduled = rplan({ maxPrivacy: 'unlisted', originalDoc: ownDraft({ privacyStatus: 'unlisted', publishAt: '2030-01-01T05:00:00Z' }), data: { status: 'approved' } })
+    expect(scheduled.violations.join()).toMatch(/Scheduling is off/)
+  })
+
+  it('with the cap set to private, a reporter cannot publish unlisted either', () => {
+    const r = rplan({ maxPrivacy: 'private', originalDoc: ownDraft({ privacyStatus: 'unlisted' }), data: { status: 'approved' } })
+    expect(r.violations.join()).toMatch(/at most right now/)
+  })
+
+  it('with no cap passed, a reporter cannot publish public (fail closed)', () => {
+    expect(rplan({ maxPrivacy: undefined, originalDoc: ownDraft({ privacyStatus: 'public' }), data: { status: 'approved' } }).violations.join()).toMatch(/at most right now/)
+  })
+
+  it('with the production cap (public), a reporter can publish public', () => {
+    expect(rplan({ maxPrivacy: 'public', originalDoc: ownDraft({ privacyStatus: 'public' }), data: { status: 'approved' } }).violations).toEqual([])
+  })
+
+  it('a publish still needs a title, a visibility choice and a future schedule', () => {
+    expect(rplan({ originalDoc: ownDraft({ title: '' }), data: { status: 'approved' } }).violations.join()).toMatch(/title is required/)
+    expect(rplan({ originalDoc: ownDraft({ privacyStatus: null }), data: { status: 'approved' } }).violations.join()).toMatch(/who can see/)
+    expect(rplan({ originalDoc: ownDraft({ publishAt: '2026-11-28T05:00:00Z' }), data: { status: 'approved' } }).violations.join()).toMatch(/future/)
+  })
+
+  it('a reporter cannot use footage that is not theirs', () => {
+    const r = rplan({ originalDoc: ownDraft(), data: { status: 'approved' }, footage: otherFootage })
+    expect(r.violations.join()).toMatch(/not yours/)
+  })
+
+  it("a reporter cannot change another reporter's post", () => {
+    const r = rplan({ originalDoc: ownDraft({ createdBy: 9 }), data: { title: 'बदला हुआ शीर्षक' } })
+    expect(r.violations.join()).toMatch(/only change their own/)
+  })
+
+  it('editing a published post takes it back to draft and clears the publish stamp', () => {
+    const published = approvedPost({ createdBy: 3 })
+    const r = rplan({ originalDoc: published, data: { title: 'नया शीर्षक, नई खबर' } })
+    expect(r.violations).toEqual([])
+    expect(r.set.status).toBe('draft')
+    expect(r.set.approvedBy).toBeNull()
+    expect(r.set.approvedHash).toBeNull()
+  })
+
+  it('withdrawing a published post goes back to draft', () => {
+    const r = rplan({ originalDoc: approvedPost({ createdBy: 3 }), data: { status: 'draft' } })
+    expect(r.violations).toEqual([])
+    expect(r.set.status).toBe('draft')
+  })
+
+  it('reporters cannot set review or upload statuses', () => {
+    for (const status of ['pending_review', 'uploading', 'processing', 'scheduled', 'published']) {
+      expect(rplan({ originalDoc: ownDraft(), data: { status } }).violations.length).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('planYoutubePostChange: who', () => {
-  it('reporters, anonymous and user-less non-job calls are refused', () => {
-    for (const user of [reporter, null, undefined]) {
+  it('anonymous and user-less non-job calls are refused', () => {
+    for (const user of [null, undefined]) {
       const r = planYoutubePostChange({ user, isJob: false, operation: 'create', data: basePost })
       expect(r.violations.join()).toMatch(/Only editors and admins/)
     }

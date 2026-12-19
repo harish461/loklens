@@ -6,7 +6,7 @@
  */
 import type { Payload } from 'payload'
 
-import { isAdmin, isEditorOrAdmin, type MaybeUser } from '@/access'
+import { isAdmin, isEditorOrAdmin, isReporter, isStaff, type MaybeUser } from '@/access'
 import type { User, YoutubePost } from '@/payload-types'
 
 import { checklistComplete, cleanPostInput, type PostFormInput, type ReviewChecklist } from './postInput'
@@ -76,7 +76,7 @@ async function releaseFootage(payload: Payload, footageId: number | null, except
 
 /** Create (status draft) or update a post's details. Never changes the status (except the guard's own reset). */
 export async function savePost(payload: Payload, user: User, input: PostFormInput & { id?: unknown }): Promise<Result<{ id: number; status: string }>> {
-  if (!isEditorOrAdmin(roleOf(user))) return { ok: false, error: 'Only editors and admins can create YouTube posts.' }
+  if (!isStaff(roleOf(user))) return { ok: false, error: 'Only newsroom staff can create YouTube posts.' }
   const { data, errors } = cleanPostInput(input)
   if (errors.length) return { ok: false, error: errors.join(' ') }
   try {
@@ -100,7 +100,10 @@ export async function savePost(payload: Payload, user: User, input: PostFormInpu
   }
 }
 
-export type PostAction = 'submit' | 'withdraw' | 'reject' | 'approve' | 'cancel' | 'retry'
+export type PostAction = 'submit' | 'withdraw' | 'reject' | 'approve' | 'publish' | 'cancel' | 'retry'
+
+/** What a reporter may do to their own post: publish it straight to YouTube, withdraw it, cancel it. */
+const REPORTER_ACTIONS: PostAction[] = ['publish', 'withdraw', 'cancel']
 
 export async function changePostStatus(
   payload: Payload,
@@ -109,7 +112,11 @@ export async function changePostStatus(
   action: PostAction,
   opts: { note?: unknown; checklist?: ReviewChecklist } = {},
 ): Promise<Result<{ status: string }>> {
-  if (!isEditorOrAdmin(roleOf(user))) return { ok: false, error: 'You do not have permission to do this.' }
+  if (!isStaff(roleOf(user))) return { ok: false, error: 'You do not have permission to do this.' }
+  const reporterOnly = isReporter(roleOf(user)) && !isEditorOrAdmin(roleOf(user))
+  if (reporterOnly && !REPORTER_ACTIONS.includes(action)) {
+    return { ok: false, error: 'Reporters can publish, withdraw or cancel their own posts.' }
+  }
   const post = await load(payload, user, id)
   if (!post) return { ok: false, error: 'Post not found.' }
   const admin = isAdmin(roleOf(user))
@@ -118,6 +125,13 @@ export async function changePostStatus(
   let data: Record<string, unknown>
   let event: EventType
   switch (action) {
+    case 'publish':
+      // Reporters publish their own post without admin approval; the guard checks the content and stamps it.
+      // Editors and admins go through review and the approve step (with its checklist) instead.
+      if (!reporterOnly) return { ok: false, error: 'Editors and admins approve posts from the review tab.' }
+      data = { status: 'approved' }
+      event = 'approved'
+      break
     case 'submit':
       data = { status: 'pending_review', reviewNote: null }
       event = 'submitted'

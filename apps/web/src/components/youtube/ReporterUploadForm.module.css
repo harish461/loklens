@@ -1,0 +1,52 @@
+/* Reporter New Post form: side by side on wide screens, stacked on phones (mobile first). */
+.twoColumns {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 720px) {
+  .twoColumns {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.connectPanel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #d9dde3;
+  border-radius: 12px;
+  background: #fafbfc;
+}
+
+.connectRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.connectText {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.channelImage {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.choiceList {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@loklens/ai-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 0 throwaway measurements for the AI News Studio. Not part of the app or its build.",
+  "scripts": {
+    "videos": "node --env-file=.env 01-videos.mjs",
+    "oauth": "node --env-file=.env 02-oauth.mjs",
+    "captions": "node --env-file=.env --env-file-if-exists=.env.oauth 03-captions.mjs",
+    "article": "node --env-file=.env 04-article.mjs",
+    "image": "node --env-file=.env 05-image.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0"
+  },
+  "engines": { "node": ">=22" }
+}
