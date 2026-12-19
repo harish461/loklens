@@ -55,9 +55,19 @@ interface Props {
   thumbnails: MediaOption[]
   articles: ArticleOption[]
   requireThumbnail: boolean
+  /** The studio page this editor lives on (admin or reporter). */
+  base?: string
+  /** Reporters publish their own posts directly; editors and admins send them for review. */
+  reporter?: boolean
+  /** The most public visibility allowed here (YOUTUBE_MAX_PRIVACY). Admins get "public", so nothing changes for them. */
+  maxPrivacy?: 'private' | 'unlisted' | 'public'
 }
 
-export function PostEditor({ post, footage, thumbnails, articles, requireThumbnail }: Props) {
+export function PostEditor({ post, footage, thumbnails, articles, requireThumbnail, base = '/admin/youtube', reporter = false, maxPrivacy = 'public' }: Props) {
+  const visibilityOptions = (['unlisted', 'public', 'private'] as const).filter(
+    (p) => maxPrivacy === 'public' || (maxPrivacy === 'unlisted' ? p !== 'public' : p === 'private'),
+  )
+  const scheduleLocked = maxPrivacy !== 'public'
   const router = useRouter()
   const [form, setForm] = useState<Form>(post?.form ?? EMPTY)
   // The reporters' suggested images come first, so they are easy to pick.
@@ -121,18 +131,24 @@ export function PostEditor({ post, footage, thumbnails, articles, requireThumbna
       const r = await saveYoutubePost({ ...form, id: post?.id ?? null })
       if (!r.ok) return setError(r.error)
       if (then === 'submit') {
-        const s2 = await youtubePostAction(r.id, 'submit')
+        const s2 = await youtubePostAction(r.id, reporter ? 'publish' : 'submit')
         if (!s2.ok) {
           setError(s2.error)
-          if (!post) router.replace(`/admin/youtube?tab=edit&id=${r.id}`)
+          if (!post) router.replace(`${base}?tab=edit&id=${r.id}`)
           return
         }
-        router.replace(`/admin/youtube?tab=posts`)
+        router.replace(`${base}?tab=posts`)
         router.refresh()
         return
       }
-      setNotice(r.status === 'pending_review' && post?.status === 'approved' ? 'Saved. It was changed after approval, so the post is back in review.' : 'Saved.')
-      if (!post) router.replace(`/admin/youtube?tab=edit&id=${r.id}`)
+      setNotice(
+        reporter && post && (post.status === 'approved' || post.status === 'failed') && r.status === 'draft'
+          ? 'Saved. The post was changed after publishing, so it is back in draft. Publish it again to send the change to YouTube.'
+          : r.status === 'pending_review' && post?.status === 'approved'
+            ? 'Saved. It was changed after approval, so the post is back in review.'
+            : 'Saved.',
+      )
+      if (!post) router.replace(`${base}?tab=edit&id=${r.id}`)
       router.refresh()
     })
   }
@@ -203,7 +219,7 @@ export function PostEditor({ post, footage, thumbnails, articles, requireThumbna
               ))}
             </select>
             <span className={s.hint}>
-              Footage missing? Upload it in the <Link href="/admin/youtube?tab=footage">Footage tab</Link>.
+              Footage missing? Upload it in the <Link href={`${base}?tab=footage`}>Footage tab</Link>.
             </span>
           </label>
           {selectedFootage && (
@@ -278,7 +294,7 @@ export function PostEditor({ post, footage, thumbnails, articles, requireThumbna
           <div className={s.field}>
             <span className={s.label}>Who can see it</span>
             <div className={s.radioGroup}>
-              {(['unlisted', 'public', 'private'] as const).map((p) => (
+              {visibilityOptions.map((p) => (
                 <label key={p} className={`${s.radio} ${form.privacyStatus === p ? s.radioActive : ''}`}>
                   <input type="radio" name="privacy" checked={form.privacyStatus === p} onChange={() => set('privacyStatus', p)} />
                   {PRIVACY_LABEL[p]}
@@ -289,8 +305,12 @@ export function PostEditor({ post, footage, thumbnails, articles, requireThumbna
 
           <label className={s.field}>
             <span className={s.label}>Schedule (India time, optional)</span>
-            <input type="datetime-local" className={s.input} value={form.publishAtIst} onChange={(e) => set('publishAtIst', e.target.value)} />
-            <span className={s.hint}>Empty = as soon as it is uploaded after approval. With a schedule the video stays private, then opens at that time.</span>
+            <input type="datetime-local" className={s.input} value={form.publishAtIst} onChange={(e) => set('publishAtIst', e.target.value)} disabled={scheduleLocked} />
+            <span className={s.hint}>
+              {scheduleLocked
+                ? 'Scheduling is off until public posts are allowed.'
+                : 'Empty = as soon as it is uploaded after approval. With a schedule the video stays private, then opens at that time.'}
+            </span>
           </label>
 
           <label className={s.field}>
@@ -331,10 +351,10 @@ export function PostEditor({ post, footage, thumbnails, articles, requireThumbna
             </button>
             {(status === 'draft' || !post) && (
               <button type="button" className={s.buttonLime} onClick={() => save('submit')} disabled={pending}>
-                Send for review
+                {reporter ? 'Publish to YouTube' : 'Send for review'}
               </button>
             )}
-            {status === 'pending_review' && (
+            {(status === 'pending_review' || (reporter && (status === 'approved' || status === 'failed'))) && (
               <button type="button" className={s.buttonSecondary} onClick={() => act('withdraw')} disabled={pending}>
                 Back to draft
               </button>

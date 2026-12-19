@@ -26,6 +26,7 @@ import {
   Sparkles,
   UserCheck,
   Users,
+  Video,
   X,
 } from 'lucide-react'
 import Image from 'next/image'
@@ -62,6 +63,8 @@ export interface AdminNavClientProps {
   isAdmin?: boolean
   /** YouTube Studio (editors and admins, only while YOUTUBE_STUDIO_ENABLED is on). */
   showYoutube?: boolean
+  /** AI Video Studio (editors and admins). */
+  showVideoStudio?: boolean
 }
 
 type NavKey =
@@ -72,6 +75,7 @@ type NavKey =
   | 'reporters'
   | 'notifications'
   | 'youtube'
+  | 'video-studio'
   | 'categories'
   | 'subcategories'
   | 'media'
@@ -110,6 +114,8 @@ function renderNavIcon(key: NavKey, className?: string) {
       return <Bell size={size} className={className} />
     case 'youtube':
       return <Clapperboard size={size} className={className} />
+    case 'video-studio':
+      return <Video size={size} className={className} />
     case 'categories':
       return <FolderTree size={size} className={className} />
     case 'subcategories':
@@ -143,6 +149,7 @@ export function AdminNavClient({
   extraEntities,
   isAdmin = false,
   showYoutube = false,
+  showVideoStudio = false,
 }: AdminNavClientProps) {
   const pathname = usePathname() ?? '/admin'
   const [collapsed, setCollapsed] = useState(false)
@@ -196,6 +203,16 @@ export function AdminNavClient({
             label: 'YouTube Studio',
             href: '/admin/youtube',
             isActive: (p: string) => p.startsWith('/admin/youtube'),
+          },
+        ]
+      : []),
+    ...(showVideoStudio
+      ? [
+          {
+            key: 'video-studio' as const,
+            label: 'AI Video Studio',
+            href: '/admin/video-studio',
+            isActive: (p: string) => p === '/admin/video-studio' || p.startsWith('/admin/video-studio/'),
           },
         ]
       : []),

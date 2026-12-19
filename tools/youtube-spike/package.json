@@ -1,0 +1,23 @@
+{
+  "name": "@loklens/youtube-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 0 throwaway measurements for YouTube Studio Release 1. Not part of the app or its build.",
+  "scripts": {
+    "channel": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=../ai-spike/.env.oauth --env-file-if-exists=.env 01-channel.mjs",
+    "upload": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=../ai-spike/.env.oauth --env-file-if-exists=.env 02-upload.mjs",
+    "status": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=../ai-spike/.env.oauth --env-file-if-exists=.env 03-status.mjs",
+    "thumbnail": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=../ai-spike/.env.oauth --env-file-if-exists=.env 04-thumbnail.mjs",
+    "footage": "node --env-file-if-exists=.env 05-footage-s3.mjs",
+    "metadata": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=.env 06-metadata.mjs",
+    "delete": "node --env-file-if-exists=../ai-spike/.env --env-file-if-exists=../ai-spike/.env.oauth --env-file-if-exists=.env 07-delete.mjs",
+    "check": "node --check common.mjs && node --check 01-channel.mjs && node --check 02-upload.mjs && node --check 03-status.mjs && node --check 04-thumbnail.mjs && node --check 05-footage-s3.mjs && node --check 06-metadata.mjs && node --check 07-delete.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@aws-sdk/client-s3": "^3.1168.0",
+    "@aws-sdk/s3-request-presigner": "^3.1168.0",
+    "sharp": "0.35.5"
+  },
+  "engines": { "node": ">=22" }
+}

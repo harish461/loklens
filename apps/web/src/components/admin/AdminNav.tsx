@@ -112,6 +112,7 @@ export async function AdminNav({ payload, i18n, visibleEntities, user }: Props) 
       }}
       isAdmin={u.role === 'admin'}
       showYoutube={youtubeStudioEnabled() && (u.role === 'admin' || u.role === 'editor')}
+      showVideoStudio={u.role === 'admin' || u.role === 'editor'}
       userName={userName}
       userRole={userRole}
       userEmail={userEmail}

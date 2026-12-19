@@ -30,6 +30,9 @@ import { newsEditor } from './fields/richText'
 import { Navigation } from './globals/Navigation'
 import { SiteSettings } from './globals/SiteSettings'
 import { Ticker } from './globals/Ticker'
+import { YoutubeConnection } from './globals/YoutubeConnection'
+import { MetaConnection } from './globals/MetaConnection'
+import { SocialPublications } from './collections/SocialPublications'
 import { YoutubeSettings } from './globals/YoutubeSettings'
 import { hi } from './i18n/hi'
 import { expireBreakingTask } from './jobs/expireBreaking'
@@ -221,6 +224,12 @@ export default buildConfig({
           path: '/youtube',
           exact: true,
         },
+        // AI Video Studio (docs/ai-video-studio.md): editors and admins, checked inside the view.
+        videoStudio: {
+          Component: '@/components/admin/VideoStudioView#VideoStudioView',
+          path: '/video-studio',
+          exact: true,
+        },
       },
       // LokLens sidebar: dark navy SaaS sidebar with lime-green active states and all 15 CMS modules.
       Nav: '@/components/admin/AdminNav#AdminNav',
@@ -245,9 +254,10 @@ export default buildConfig({
     // YouTube Studio (api-contract §9): staff only, never public.
     Footage,
     YoutubePosts,
+    SocialPublications,
     YoutubePostEvents,
   ],
-  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings],
+  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings, YoutubeConnection, MetaConnection],
   plugins: [
     s3Storage({
       enabled: s3.enabled,

@@ -6,7 +6,7 @@
  */
 import { revalidatePath } from 'next/cache'
 
-import { isEditorOrAdmin, type MaybeUser } from '@/access'
+import { isStaff, type MaybeUser } from '@/access'
 import { getSessionUser } from '@/lib/reporter/session'
 import type { User } from '@/payload-types'
 
@@ -14,18 +14,21 @@ import { STUDIO_OFF_MESSAGE, youtubeStudioEnabled } from './flags'
 import type { PostFormInput, ReviewChecklist } from './postInput'
 import { changePostStatus, savePost, type PostAction, type Result } from './postService'
 
-async function editor() {
+/** Staff (editors, admins, reporters). What each may do to which post is enforced by the rules, not here. */
+async function staff() {
   if (!youtubeStudioEnabled()) return { error: STUDIO_OFF_MESSAGE }
   const { payload, user } = await getSessionUser()
-  if (!user || user.isActive === false || !isEditorOrAdmin(user as unknown as MaybeUser)) return { error: 'You do not have permission to do this.' }
+  if (!user || user.isActive === false || !isStaff(user as unknown as MaybeUser)) return { error: 'You do not have permission to do this.' }
   return { payload, user: user as User }
 }
 
+const PATHS = ['/admin/youtube', '/reporter/social'] as const
+
 export async function saveYoutubePost(input: PostFormInput & { id?: number | null }): Promise<Result<{ id: number; status: string }>> {
-  const s = await editor()
+  const s = await staff()
   if ('error' in s) return { ok: false, error: s.error as string }
   const r = await savePost(s.payload, s.user, input)
-  revalidatePath('/admin/youtube')
+  PATHS.forEach((p) => revalidatePath(p))
   return r
 }
 
@@ -34,9 +37,9 @@ export async function youtubePostAction(
   action: PostAction,
   opts: { note?: string; checklist?: ReviewChecklist } = {},
 ): Promise<Result<{ status: string }>> {
-  const s = await editor()
+  const s = await staff()
   if ('error' in s) return { ok: false, error: s.error as string }
   const r = await changePostStatus(s.payload, s.user, id, action, opts)
-  revalidatePath('/admin/youtube')
+  PATHS.forEach((p) => revalidatePath(p))
   return r
 }

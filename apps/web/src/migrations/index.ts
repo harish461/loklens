@@ -10,6 +10,8 @@ import * as migration_20261127_172614_youtube_studio from './20261127_172614_you
 import * as migration_20261127_174523_footage_retention_task from './20261127_174523_footage_retention_task';
 import * as migration_20261128_071732_youtube_publisher from './20261128_071732_youtube_publisher';
 import * as migration_20261128_112452_footage_image_hashtags from './20261128_112452_footage_image_hashtags';
+import * as migration_20261218_073741_youtube_connection from './20261218_073741_youtube_connection';
+import * as migration_20261218_114022_social_publications_and_meta from './20261218_114022_social_publications_and_meta';
 
 export const migrations = [
   {
@@ -70,6 +72,16 @@ export const migrations = [
   {
     up: migration_20261128_112452_footage_image_hashtags.up,
     down: migration_20261128_112452_footage_image_hashtags.down,
-    name: '20261128_112452_footage_image_hashtags'
+    name: '20261128_112452_footage_image_hashtags',
+  },
+  {
+    up: migration_20261218_073741_youtube_connection.up,
+    down: migration_20261218_073741_youtube_connection.down,
+    name: '20261218_073741_youtube_connection',
+  },
+  {
+    up: migration_20261218_114022_social_publications_and_meta.up,
+    down: migration_20261218_114022_social_publications_and_meta.down,
+    name: '20261218_114022_social_publications_and_meta'
   },
 ];

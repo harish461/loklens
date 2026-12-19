@@ -85,6 +85,7 @@ export interface Config {
     'push-events': PushEvent;
     footage: Footage;
     'youtube-posts': YoutubePost;
+    'social-publications': SocialPublication;
     'youtube-post-events': YoutubePostEvent;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -111,6 +112,7 @@ export interface Config {
     'push-events': PushEventsSelect<false> | PushEventsSelect<true>;
     footage: FootageSelect<false> | FootageSelect<true>;
     'youtube-posts': YoutubePostsSelect<false> | YoutubePostsSelect<true>;
+    'social-publications': SocialPublicationsSelect<false> | SocialPublicationsSelect<true>;
     'youtube-post-events': YoutubePostEventsSelect<false> | YoutubePostEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -127,6 +129,8 @@ export interface Config {
     navigation: Navigation;
     ticker: Ticker;
     'youtube-settings': YoutubeSetting;
+    'youtube-connection': YoutubeConnection;
+    'meta-connection': MetaConnection;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
@@ -134,6 +138,8 @@ export interface Config {
     navigation: NavigationSelect<false> | NavigationSelect<true>;
     ticker: TickerSelect<false> | TickerSelect<true>;
     'youtube-settings': YoutubeSettingsSelect<false> | YoutubeSettingsSelect<true>;
+    'youtube-connection': YoutubeConnectionSelect<false> | YoutubeConnectionSelect<true>;
+    'meta-connection': MetaConnectionSelect<false> | MetaConnectionSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -880,6 +886,32 @@ export interface YoutubePost {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "social-publications".
+ */
+export interface SocialPublication {
+  id: number;
+  groupId: string;
+  platform: 'facebook' | 'instagram';
+  requestedBy: number | User;
+  footage: number | Footage;
+  thumbnail?: (number | null) | Media;
+  title: string;
+  description?: string | null;
+  hashtags?: string[] | null;
+  postType: 'video' | 'reel';
+  status: 'pending' | 'uploading' | 'processing' | 'published' | 'failed';
+  retryable?: boolean | null;
+  attempts?: number | null;
+  lastError?: string | null;
+  externalId?: string | null;
+  url?: string | null;
+  accountName?: string | null;
+  publishedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "youtube-post-events".
  */
 export interface YoutubePostEvent {
@@ -1124,6 +1156,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'youtube-posts';
         value: number | YoutubePost;
+      } | null)
+    | ({
+        relationTo: 'social-publications';
+        value: number | SocialPublication;
       } | null)
     | ({
         relationTo: 'youtube-post-events';
@@ -1654,6 +1690,31 @@ export interface YoutubePostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "social-publications_select".
+ */
+export interface SocialPublicationsSelect<T extends boolean = true> {
+  groupId?: T;
+  platform?: T;
+  requestedBy?: T;
+  footage?: T;
+  thumbnail?: T;
+  title?: T;
+  description?: T;
+  hashtags?: T;
+  postType?: T;
+  status?: T;
+  retryable?: T;
+  attempts?: T;
+  lastError?: T;
+  externalId?: T;
+  url?: T;
+  accountName?: T;
+  publishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "youtube-post-events_select".
  */
 export interface YoutubePostEventsSelect<T extends boolean = true> {
@@ -1859,6 +1920,49 @@ export interface YoutubeSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "youtube-connection".
+ */
+export interface YoutubeConnection {
+  id: number;
+  channelId?: string | null;
+  channelTitle?: string | null;
+  channelThumbnail?: string | null;
+  refreshTokenEnc?: string | null;
+  connectedBy?: number | null;
+  connectedAt?: string | null;
+  pendingTokenEnc?: string | null;
+  pendingChannels?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  pendingBy?: number | null;
+  pendingAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meta-connection".
+ */
+export interface MetaConnection {
+  id: number;
+  pageId?: string | null;
+  pageName?: string | null;
+  pageTokenEnc?: string | null;
+  igUserId?: string | null;
+  igUsername?: string | null;
+  connectedBy?: number | null;
+  connectedAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
 export interface PayloadJobsStat {
@@ -1972,6 +2076,41 @@ export interface YoutubeSettingsSelect<T extends boolean = true> {
   defaultHashtags?: T;
   requireThumbnailForVideos?: T;
   channelTitle?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "youtube-connection_select".
+ */
+export interface YoutubeConnectionSelect<T extends boolean = true> {
+  channelId?: T;
+  channelTitle?: T;
+  channelThumbnail?: T;
+  refreshTokenEnc?: T;
+  connectedBy?: T;
+  connectedAt?: T;
+  pendingTokenEnc?: T;
+  pendingChannels?: T;
+  pendingBy?: T;
+  pendingAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meta-connection_select".
+ */
+export interface MetaConnectionSelect<T extends boolean = true> {
+  pageId?: T;
+  pageName?: T;
+  pageTokenEnc?: T;
+  igUserId?: T;
+  igUsername?: T;
+  connectedBy?: T;
+  connectedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

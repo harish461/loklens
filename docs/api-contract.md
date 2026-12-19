@@ -239,6 +239,7 @@ skipped, never crash the renderer.
 | v1 draft 2 | 2026-11-09 | QA fixes: published-only enforcement, IST serializer, fallback images, cursor pagination, byline rule, sanitising, extra web helpers, Cloudflare rate limits, deferred locations/devices |
 | v1 draft 3 | 2026-11-09 | No content migration: legacy URLs return 410 unless an editor adds a Redirect |
 | v1 draft 4 | 2026-11-09 | Backend implementation (`apps/web/src/lib/data`), decisions made while implementing: invalid query values (page, pageSize, cursor, flag, q, hours, slugs) throw `BadRequestError` (map with `toApiError` → 400); an unknown category/tag/author filter returns an empty list, while single-item helpers return `null`; `search` is not cached (architecture §4); other helpers use `unstable_cache` with the architecture tags plus `settings` on article reads and a 300 s safety net; `sections` lists every `showInNav` category, empty ones included; `latest` is not filtered by `featured`; `listSitemapEntries` URLs, `EPaper.pdfUrl` and `Image.url` are absolute when `NEXT_PUBLIC_SITE_URL` is set; a video without its own thumbnail gets the YouTube `hqdefault` image with `isFallback: false`; raw REST `GET /api/users` never returns `email`, `role`, or session data to anonymous clients |
+| v1 draft 12 | 2026-12-04 | AI Video Studio (§9a), **internal only**: `POST /api/admin/video-studio/ai` (`transcribe`, `plan`) for signed-in editors and admins. Its results go to the existing `media`, `articles` (draft, `pending_review`), `footage` and `youtube-posts` (submitted for review). No new collections, no `/api/v1` changes. |
 | v1 draft 11 | 2026-11-27 | YouTube Studio (§9), **internal only**: new staff-only collections `footage`, `youtube-posts`, `youtube-post-events` and global `youtube-settings`, the post status values and the YouTube field limits. `POST /api/cron` gains `?queue=youtube`, and the plain call runs only the `default` queue. No `/api/v1` shape or route changes. |
 | v1 draft 10 | 2026-11-27 | Account deletion (§7): `POST /api/v1/me/delete` with `{ confirm: 'DELETE', password? }` deletes the reader, their sessions, push devices, deliveries and events. Website page `/account/delete` for Google Play. |
 | v1 draft 9 | 2026-11-26 | Push notifications (§8): device registration, per-device preferences, open events; payload `data` and deep link; "accepted" vs "handed to Android/iOS" reporting. New internal collections `push-devices`, `push-notifications`, `push-deliveries`, `push-events` and the article field `pushOnPublish` are never exposed on the public read API. |
@@ -346,7 +347,7 @@ change: the website and app keep reading published videos from the channel feed 
 | Slug | Purpose | Read | Write |
 |---|---|---|---|
 | `footage` | Raw reporter video in the **private** bucket (`FOOTAGE_S3_BUCKET`) | admin, editor: all; reporter: own | create: staff; update: owner while unused, editor/admin; delete: editor/admin |
-| `youtube-posts` | One YouTube upload: metadata, privacy, approval, upload state | editor, admin | editor, admin (status rules below) |
+| `youtube-posts` | One YouTube upload: metadata, privacy, approval, upload state | admin, editor: all; reporter: own | create: staff; update: editor/admin, or reporter for own posts (status rules below) |
 | `youtube-post-events` | Append-only history of each post | editor, admin | server only (no update/delete over the API) |
 | `youtube-settings` (global) | Switches and limits | admin | admin |
 
@@ -373,10 +374,21 @@ is switched off). Default limits: 2 GB per file. Unused footage is deleted 30 da
 `published`, or `scheduled` (with `publishAt`), then `published`. A rejection returns the post to `draft` with a
 `reviewNote` (required when an admin returns it). `failed` can be retried (back to `approved`), and `cancelled` is
 final. Only admins approve or retry, and only after ticking the 4-point checklist (rights and consent, no
-identification of minors or victims, no defamation, accurate title and description). Approval locks the footage
+identification of minors or victims, no defamation, accurate title and description).
+
+**Reporters publish their own posts (Social Media Studio, decided 2026-12-17 by the user).** A reporter creates a
+post from footage they uploaded and clicks *Publish to YouTube*: the post goes straight to `approved` without admin
+review, stamped with the reporter's id and the hash of what was published. The same content checks apply (title,
+visibility, future schedule, YouTube limits). A reporter can also withdraw a published post back to `draft`
+(which is needed before it is uploaded) and cancel it. Editing a published or failed post returns it to `draft`
+until it is published again. Reporters cannot see or change other people's posts, cannot use footage they did not
+upload, and cannot set review or upload statuses. The admin checklist and approval remain for editors' posts.
+Reporters publish **only** from Social Media Studio (`/reporter/social`). The old `/reporter/footage` address
+redirects to its footage tab, and no other reporter screen offers YouTube publishing.
+Approval locks the footage
 (no expiry while in use); cancelling releases it.
 Only the publisher job moves a post to `uploading`, `processing`, `published`, `scheduled` or `failed`. Editing the
-title, description, tags, thumbnail or footage of an approved post sends it back to `pending_review`.
+title, description, tags, thumbnail or footage of an approved post sends it back to `pending_review` (for a reporter's own post, back to `draft`).
 
 **Field rules (YouTube's limits, checked on the server):** `title` 1–100 characters, no `<` or `>`;
 `description` at most 5000 **bytes** (Devanagari ≈ 3 bytes per character); `tags` at most 500 characters in total;
@@ -402,3 +414,38 @@ with the env switch off the admin screens show "बंद है".
 **Environment (names only):** `YOUTUBE_STUDIO_ENABLED`, `YOUTUBE_OAUTH_CLIENT_ID`,
 `YOUTUBE_OAUTH_CLIENT_SECRET`, `YOUTUBE_OAUTH_REFRESH_TOKEN`, `FOOTAGE_S3_BUCKET`, and optionally
 `YOUTUBE_CHUNK_MB` (default 8) and `YOUTUBE_AI_ENABLED`. The footage bucket uses the existing `S3_*` credentials.
+
+## 9a. AI Video Studio (internal) — draft v12
+
+One reporter video in; the editor's browser makes a full video, a Short, a thumbnail and an article draft, which go
+to review (`docs/ai-video-studio.md`). **Nothing in this section is public**, and the `/api/v1` routes and shapes
+do not change. There are no new collections: the studio writes to `media`, `articles`, `footage` and
+`youtube-posts` through the existing access rules (`overrideAccess: false`, as the signed-in user).
+
+**`POST /api/admin/video-studio/ai`** (signed-in, active editors and admins; `multipart/form-data`;
+`Cache-Control: no-store`). Each call is one Gemini request, finished in under 80 s. Nothing is stored.
+
+| `step` | Fields | 200 response |
+|---|---|---|
+| `transcribe` | `audio` (WAV, 16 kHz mono, at most ≈1.9 MB per minute + 0.5 min), `durationSec` | `{ ok: true, transcript: { segments: { start, end, text }[], model } }` |
+| `plan` | `context` (JSON: `durationSec`, `reporterName` ≤60, `captions` ≤2000, `frameTimes`), `frames[]` (JPEG ≤700 KB, at most 8) | `{ ok: true, plan: StoryPlan }`, every field checked and trimmed by `sanitizePlan` (`src/lib/video-studio/types.ts`) |
+
+Errors are `{ ok: false, code, error }` with an English message for the screen: 400 `bad_request`, 401
+`unauthorized`, 403 `forbidden`, 413 `bad_request` (audio too large), 422 `refused` (Gemini's safety filter),
+429 `quota` (Gemini free limit), 502 `upstream`, `bad_output` or `refused` (answer stopped by Gemini's safety
+filter), 503 `not_configured` (no key, or Gemini rejects the key), 504 `timeout`, 500 `error`. Videos are limited
+to `VIDEO_STUDIO_MAX_MINUTES` (default 20).
+
+**Hand-off (unchanged rules from §9 and the article workflow):**
+
+- `media`: thumbnail (1280×720 JPEG) and article image (1920×1080 JPEG), alt = headline.
+- `articles`: one draft per video through the server action `createAiArticleDraft` (`src/lib/video-studio/actions.ts`):
+  `workflowStatus: 'pending_review'`, `_status: 'draft'`, `pushOnPublish: 'skip'`, no authors, and a `reviewNote`
+  marking it as an AI draft with the facts to check. Never published by the studio.
+- `footage` ×2 (full video and Short) through the segmented upload, then `youtube-posts` ×2 (`video`, `short`;
+  `unlisted`), submitted to `pending_review`. An admin approves them as in §9. The AI's texts only fill these
+  fields, as §9 says of AI suggestions. `YOUTUBE_AI_ENABLED` is unrelated and stays off.
+- A plan made without the AI (`source: 'demo'`, sample text) is never sent.
+
+**Environment (names only):** `GEMINI_API_KEY` (server only), optional `GEMINI_MODEL` and
+`VIDEO_STUDIO_MAX_MINUTES`. Sending also needs YouTube Studio's `YOUTUBE_STUDIO_ENABLED` and `FOOTAGE_S3_BUCKET`.

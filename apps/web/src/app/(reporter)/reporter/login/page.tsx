@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import styles from '@/components/reporter/reporter.module.css'
@@ -9,13 +10,13 @@ import { LoginForm } from './LoginForm'
 
 export const metadata: Metadata = { title: 'Sign in' }
 
-type Props = { searchParams: Promise<{ error?: string }> }
+type Props = { searchParams: Promise<{ error?: string; reset?: string }> }
 
 export default async function ReporterLoginPage({ searchParams }: Props) {
   const check = await checkReporter()
   if (check.ok) redirect('/reporter')
   if (!check.ok && check.reason === 'staff') redirect('/admin')
-  const { error } = await searchParams
+  const { error, reset } = await searchParams
 
   return (
     <div className={styles.loginPage}>
@@ -36,7 +37,15 @@ export default async function ReporterLoginPage({ searchParams }: Props) {
             This account has been deactivated. Contact the LokLens admin.
           </div>
         )}
+        {reset === 'ok' && (
+          <div className={`${styles.alert} ${styles.alertSuccess}`} role="status">
+            Your password has been changed. Sign in with the new password.
+          </div>
+        )}
         <LoginForm />
+        <p className={styles.loginSub}>
+          <Link href="/reporter/forgot-password">Forgot password?</Link>
+        </p>
       </div>
     </div>
   )

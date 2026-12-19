@@ -55,6 +55,18 @@ export const Users: CollectionConfig = {
     lockTime: 15 * 60 * 1000,
     useAPIKey: false,
     cookies: { sameSite: 'Lax', secure: process.env.NODE_ENV === 'production' },
+    // Password reset: the emailed link opens the reporter reset page and expires after 30 minutes.
+    forgotPassword: {
+      expiration: 30 * 60 * 1000,
+      generateEmailSubject: () => 'Reset your LokLens Reporter Desk password',
+      generateEmailHTML: (args) => {
+        const base = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+        const link = `${base}/reporter/reset-password?token=${encodeURIComponent(args?.token ?? '')}`
+        return `<p>We received a request to reset your LokLens Reporter Desk password.</p>
+<p><a href="${link}">Set a new password</a></p>
+<p>This link expires in 30 minutes. If you did not ask for this, you can ignore this email and your password will stay the same.</p>`
+      },
+    },
   },
   admin: {
     useAsTitle: 'name',
