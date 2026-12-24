@@ -2,13 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import { Montserrat, Noto_Sans_Devanagari } from 'next/font/google'
 import { Suspense, type ReactNode } from 'react'
 
+import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { Footer } from '@/components/layout/Footer'
 import { AskLauncher } from '@/components/ask/AskLauncher'
 import { Header } from '@/components/layout/Header'
 import { SiteLoader } from '@/components/layout/SiteLoader'
 import { isChatAvailable } from '@/lib/chat/status'
 import { getHome, getSiteSettings, listCategories } from '@/lib/data'
-import { buildRootMetadata } from '@/lib/seo'
+import { buildRootMetadata, isStagingEnvironment } from '@/lib/seo'
 
 import './globals.css'
 
@@ -66,6 +67,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         <Footer settings={settings} categories={nav} />
         {/* "Ask LokLens-AI" button: only where the AI chat is available (admin switch + key on this site). */}
         {aiChat && <AskLauncher />}
+        {/* Live site only: visits to the dev site and local development are not counted. */}
+        {process.env.NODE_ENV === 'production' && !isStagingEnvironment() && <GoogleAnalytics />}
       </body>
     </html>
   )
