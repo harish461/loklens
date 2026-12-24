@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import type { Article, Category, Image, SiteSettings } from '@/lib/data/types'
+import { resolveSeoTitle, splitTagInput, truncateWords } from './rules'
 import { DEFAULT_CATEGORY_SEO, getGlobalSeoSettings, type GlobalSeoSettings } from './settings'
 
 const FALLBACK_PROD_ORIGIN = 'https://loklensnews.com'
@@ -118,9 +119,7 @@ export async function buildRootMetadata(settings: SiteSettings): Promise<Metadat
     },
     description: seo.homeMetaDescription,
     applicationName: 'लोक Lens न्यूज़ (LokLens News)',
-    alternates: {
-      canonical: `${origin}/`,
-    },
+    // No canonical here: pages that set none would inherit it and tell Google they are copies of the home page.
     openGraph: {
       type: 'website',
       locale: 'hi_IN',
@@ -160,6 +159,7 @@ export async function buildHomeMetadata(settings: SiteSettings): Promise<Metadat
     description: seo.homeMetaDescription,
     alternates: {
       canonical: `${origin}/`,
+      types: { 'application/rss+xml': `${origin}/rss.xml` },
     },
     openGraph: {
       type: 'website',
@@ -229,6 +229,35 @@ export async function buildCategoryMetadata(
   }
 }
 
+/** Metadata for simple listing pages (tag, author, video): own canonical address and share text. */
+export async function buildListingMetadata({
+  title,
+  description,
+  path,
+  settings,
+  noindex = false,
+}: {
+  title: string
+  description: string
+  path: string
+  settings?: SiteSettings
+  noindex?: boolean
+}): Promise<Metadata> {
+  const seo = await getGlobalSeoSettings()
+  const url = `${getSiteOrigin()}${path}`
+  const image = resolveAbsoluteOgImage(settings?.defaultImage, seo.defaultOgImageUrl)
+  const shareTitle = `${title} ${seo.titleSuffix}`
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', locale: 'hi_IN', url, siteName: 'लोक Lens न्यूज़', title: shareTitle, description, images: [image] },
+    twitter: { card: 'summary_large_image', title: shareTitle, description, images: [image.url] },
+    // A thin page stays out of search results, but its links to the stories are still followed.
+    robots: noindex && !isStagingEnvironment() ? { index: false, follow: true } : resolveRobots(false),
+  }
+}
+
 export async function buildArticleMetadata(
   article: Article,
   settings?: SiteSettings,
@@ -237,14 +266,14 @@ export async function buildArticleMetadata(
   const origin = getSiteOrigin()
   const canonicalUrl = `${origin}${article.url}`
 
-  const metaTitle = (article.seo.title || article.title).trim()
+  const metaTitle = resolveSeoTitle(article.seo.title, article.title)
   const metaDescription = (article.seo.description || article.summary || article.title).trim()
   const ogImg = resolveAbsoluteOgImage(
     article.seo.image && !article.seo.image.isFallback ? article.seo.image : article.image,
     seo.defaultOgImageUrl,
   )
 
-  const tagNames = article.tags.map((t) => t.name).filter(Boolean)
+  const tagNames = splitTagInput(article.tags.map((t) => t.name).join(','))
   const keywords = Array.from(new Set([article.category.name, ...(article.location ? [article.location.name] : []), ...tagNames]))
 
   return {
@@ -388,7 +417,7 @@ export function buildNewsArticleJsonLd(article: Article, settings?: SiteSettings
     new Set([
       article.category.name,
       ...(article.location ? [article.location.name] : []),
-      ...article.tags.map((t) => t.name),
+      ...splitTagInput(article.tags.map((t) => t.name).join(',')),
     ]),
   ).filter(Boolean)
 
@@ -413,7 +442,7 @@ export function buildNewsArticleJsonLd(article: Article, settings?: SiteSettings
       '@type': 'WebPage',
       '@id': canonicalUrl,
     },
-    headline: (article.seo.title || article.title).slice(0, 110),
+    headline: truncateWords(resolveSeoTitle(article.seo.title, article.title), 110),
     alternativeHeadline: article.title,
     description: article.seo.description || article.summary || article.title,
     image: [

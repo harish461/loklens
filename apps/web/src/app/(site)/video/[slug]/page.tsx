@@ -6,6 +6,7 @@ import { Breadcrumbs } from '@/components/Navigation'
 import { EmbedFacade } from '@/components/RichText/EmbedFacade'
 import ui from '@/components/ui.module.css'
 import { getVideo } from '@/lib/data'
+import { buildListingMetadata } from '@/lib/seo'
 
 import styles from '../video.module.css'
 
@@ -17,11 +18,16 @@ export async function generateStaticParams() {
 
 type Props = { params: Promise<{ slug: string }> }
 
-// TODO(seo): src/lib/seo video metadata + VideoObject JSON-LD.
+// TODO(seo): VideoObject JSON-LD.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const video = await getVideo(slug)
-  return video ? { title: video.title } : {}
+  if (!video) return {}
+  return buildListingMetadata({
+    title: video.title,
+    description: `${video.title} — वीडियो देखें लोक Lens न्यूज़ पर।`,
+    path: video.url,
+  })
 }
 
 export default async function VideoPage({ params }: Props) {

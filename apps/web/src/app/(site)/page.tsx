@@ -8,6 +8,7 @@ import { YouTubeHero } from '@/components/YouTubeHero'
 import { YouTubeShorts } from '@/components/YouTubeShorts'
 import { getHome, getSiteSettings } from '@/lib/data'
 import { buildHomeMetadata, buildWebSiteJsonLd } from '@/lib/seo'
+import { jsonLdString } from '@/lib/seo/rules'
 import { getYouTubeShorts, getYouTubeVideos, YOUTUBE_CHANNEL_URL } from '@/lib/social'
 
 import styles from './home.module.css'
@@ -46,7 +47,7 @@ export default async function HomePage() {
   ])
 
   const youtubeUrl = settings.social.find((s) => s.platform === 'youtube')?.url ?? YOUTUBE_CHANNEL_URL
-  const whatsappUrl = settings.social.find((s) => s.platform === 'whatsapp')?.url ?? 'https://whatsapp.com'
+  const whatsappUrl = settings.social.find((s) => s.platform === 'whatsapp')?.url
 
   // Editors' Picks / Top Hero Thumbnail Slider: up to 10 latest stories.
   const picks = home.latest.slice(0, 10)
@@ -65,7 +66,7 @@ export default async function HomePage() {
     <div className="container">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(webSiteJsonLd) }}
       />
       <h1 className="visually-hidden">लोक Lens न्यूज़ — ताज़ा खबरें</h1>
 
@@ -178,9 +179,11 @@ export default async function HomePage() {
             <Link href="/contact" className={styles.btnContact}>
               संपर्क करें
             </Link>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.btnWhatsApp}>
-              WhatsApp चैनल
-            </a>
+            {whatsappUrl && (
+              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.btnWhatsApp}>
+                WhatsApp चैनल
+              </a>
+            )}
           </div>
         </div>
       </section>

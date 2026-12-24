@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { LISTING_PAGE_SIZE, ListingView } from '@/components/ListingView'
-import { getAuthor, listArticles } from '@/lib/data'
+import { getAuthor, getSiteSettings, listArticles } from '@/lib/data'
+import { buildListingMetadata } from '@/lib/seo'
 
 export const revalidate = 300
 
@@ -12,12 +13,16 @@ export async function generateStaticParams() {
 
 type Props = { params: Promise<{ slug: string }> }
 
-// TODO(seo): replace with src/lib/seo author metadata + Person JSON-LD.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const author = await getAuthor(slug)
   if (!author) return {}
-  return { title: `${author.name} — लेखक`, description: author.bio }
+  return buildListingMetadata({
+    title: `${author.name} — लेखक`,
+    description: author.bio || `${author.name} की सभी खबरें लोक Lens न्यूज़ पर पढ़ें।`,
+    path: `/author/${slug}`,
+    settings: await getSiteSettings(),
+  })
 }
 
 // Architecture §3 lists only /author/{slug} (no pagination route); the first page shows the latest 12.

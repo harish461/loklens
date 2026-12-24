@@ -4,17 +4,9 @@ import config from '@payload-config'
 import { toIST } from '@/lib/data/time'
 import { articlePath } from '@/lib/revalidate/tags'
 import { getSiteOrigin } from '@/lib/seo'
+import { escapeXml, splitTagInput } from '@/lib/seo/rules'
 
 export const dynamic = 'force-dynamic'
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
 
 export async function GET() {
   const origin = getSiteOrigin()
@@ -59,31 +51,7 @@ export async function GET() {
     })
 
     docs = recentRes.docs as unknown as typeof docs
-
-    // Fallback to latest 10 published articles if no stories fell inside the 48h window yet
-    if (docs.length === 0) {
-      const latestRes = await payload.find({
-        collection: 'articles',
-        where: {
-          and: [
-            { _status: { equals: 'published' } },
-            {
-              or: [
-                { 'seo.noindex': { equals: false } },
-                { 'seo.noindex': { exists: false } },
-              ],
-            },
-          ],
-        },
-        sort: ['-publishedAt', '-id'],
-        limit: 10,
-        depth: 1,
-        pagination: false,
-        overrideAccess: false,
-        draft: false,
-      })
-      docs = latestRes.docs as unknown as typeof docs
-    }
+    // No older stories when nothing is new: Google allows only the last 48 hours here (sitemap.xml lists the rest).
   } catch (err) {
     console.error('[LokLens News Sitemap] Failed to query articles:', err)
   }
@@ -98,7 +66,7 @@ export async function GET() {
       const tagNames = (Array.isArray(doc.tags) ? doc.tags : [])
         .map((t) => (typeof t === 'object' && t?.name ? t.name : ''))
         .filter(Boolean)
-      const keywords = [doc.seo?.focusKeyword || '', ...tagNames].filter(Boolean).join(', ')
+      const keywords = splitTagInput([doc.seo?.focusKeyword || '', ...tagNames].join(',')).join(', ')
 
       return [
         '  <url>',

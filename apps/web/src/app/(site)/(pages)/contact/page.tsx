@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 
-import { FacebookIcon, InstagramIcon, WhatsAppIcon, XIcon, YouTubeIcon } from '@/components/Icon'
+import { FacebookIcon, InstagramIcon, YouTubeIcon } from '@/components/Icon'
 import { Breadcrumbs } from '@/components/Navigation'
 import { getSiteOrigin, resolveRobots } from '@/lib/seo'
 
@@ -139,7 +139,7 @@ export default function ContactPage() {
                 <span>YouTube</span>
               </a>
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/people/LokLens-Samachar/61584754019161/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.socialBtn}
@@ -148,31 +148,13 @@ export default function ContactPage() {
                 <span>Facebook</span>
               </a>
               <a
-                href="https://instagram.com"
+                href="https://www.instagram.com/loklens_news"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.socialBtn}
               >
                 <InstagramIcon size={16} />
                 <span>Instagram</span>
-              </a>
-              <a
-                href="https://x.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.socialBtn}
-              >
-                <XIcon size={16} />
-                <span>X (Twitter)</span>
-              </a>
-              <a
-                href="https://whatsapp.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.socialBtn}
-              >
-                <WhatsAppIcon size={16} />
-                <span>WhatsApp</span>
               </a>
             </div>
           </div>

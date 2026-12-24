@@ -1,12 +1,15 @@
 import Link from 'next/link'
 
 import type { ArticleCard as Card, SiteSettings, TagRef } from '@/lib/data/types'
+import { isCombinedTag } from '@/lib/seo/rules'
 
 import { ArticleCard } from './ArticleCard'
 import { WhatsAppIcon } from './Icon'
 import styles from './ui.module.css'
 
-export function TagChips({ tags }: { tags: TagRef[] }) {
+export function TagChips({ tags: all }: { tags: TagRef[] }) {
+  // Old entries where a whole keyword list was saved as one tag are not useful to readers.
+  const tags = all.filter((t) => !isCombinedTag(t.name))
   if (tags.length === 0) return null
   return (
     <ul className={styles.chips} aria-label="टैग">

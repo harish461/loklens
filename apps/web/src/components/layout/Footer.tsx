@@ -40,7 +40,7 @@ export function Footer({ settings, categories }: { settings: SiteSettings; categ
     { label: 'सुधार नीति', enLabel: 'Corrections Policy', url: p.corrections || '/corrections-policy' },
     { label: 'अस्वीकरण', enLabel: 'Disclaimer', url: p.disclaimer || '/disclaimer' },
   ]
-  const whatsappUrl = settings.social.find((s) => s.platform === 'whatsapp')?.url || 'https://whatsapp.com'
+  const whatsappUrl = settings.social.find((s) => s.platform === 'whatsapp')?.url
   const year = new Date().getFullYear()
 
   return (
@@ -62,10 +62,12 @@ export function Footer({ settings, categories }: { settings: SiteSettings; categ
           </div>
 
           <div className={styles.brandActions}>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.whatsappHeaderBtn}>
-              <WhatsAppIcon size={17} />
-              <span>WhatsApp चैनल से जुड़ें</span>
-            </a>
+            {whatsappUrl && (
+              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.whatsappHeaderBtn}>
+                <WhatsAppIcon size={17} />
+                <span>WhatsApp चैनल से जुड़ें</span>
+              </a>
+            )}
             <SocialLinks social={settings.social} />
           </div>
         </div>

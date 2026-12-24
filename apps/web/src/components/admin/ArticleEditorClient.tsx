@@ -37,6 +37,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState } from 'react'
 
+import { resolveSeoTitle, splitTagInput, truncateWords } from '@/lib/seo/rules'
 import { slugifyTitle } from '@/lib/slug/transliterate'
 
 import styles from './articlesAdmin.module.css'
@@ -732,41 +733,44 @@ export function ArticleEditorClient({
     }
   }
 
+  /** Adds one tag, or every tag of a pasted comma-separated list. */
   async function handleAddTag() {
-    const name = newTagInput.trim()
-    if (!name) return
-    const existing = tags.find((t) => t.name.toLowerCase() === name.toLowerCase())
-    if (existing) {
-      if (!selectedTags.includes(existing.id)) {
-        setSelectedTags((prev) => [...prev, existing.id])
+    const names = splitTagInput(newTagInput)
+    if (names.length === 0) return
+    const known = [...tags]
+    const picked: number[] = []
+    const failed: string[] = []
+    let reason = ''
+    for (const name of names) {
+      const existing = known.find((t) => t.name.toLowerCase() === name.toLowerCase())
+      if (existing) {
+        picked.push(existing.id)
+        continue
       }
-      setNewTagInput('')
-      showToast(`Selected tag "#${existing.name}"`)
-      return
-    }
-    const tagSlug = slugifyTitle(name) || `tag-${Date.now().toString().slice(-4)}`
-    try {
-      const res = await fetch('/api/tags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name, slug: tagSlug }),
-      })
-      if (res.ok) {
-        const body = (await res.json()) as { doc?: { id: number; name: string; slug: string } }
-        if (body.doc) {
-          setTags((prev) => [...prev, body.doc!])
-          setSelectedTags((prev) => [...prev, body.doc!.id])
-          setNewTagInput('')
-          showToast(`Added tag "#${name}"`)
-          return
+      try {
+        const res = await fetch('/api/tags', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ name, slug: slugifyTitle(name) || `tag-${Date.now().toString().slice(-6)}` }),
+        })
+        const body = (await res.json().catch(() => null)) as { doc?: EditorTagOption; errors?: { message?: string }[] } | null
+        if (res.ok && body?.doc) {
+          known.push(body.doc)
+          picked.push(body.doc.id)
+          continue
         }
+        reason = body?.errors?.[0]?.message || `server error (${res.status})`
+      } catch {
+        reason = 'could not reach the server'
       }
-      const errJson = (await res.json().catch(() => null)) as { errors?: { message?: string }[] } | null
-      showToast(`Tag not added: ${errJson?.errors?.[0]?.message || `server error (${res.status})`}`)
-    } catch {
-      showToast('Tag not added: could not reach the server.')
+      failed.push(name)
     }
+    setTags(known)
+    setSelectedTags((prev) => [...new Set([...prev, ...picked])])
+    // Tags that failed stay in the box, so nothing typed is lost.
+    setNewTagInput(failed.join(', '))
+    showToast(failed.length > 0 ? `Tag not added: ${failed.join(', ')} (${reason})` : `Added ${picked.length} tag${picked.length === 1 ? '' : 's'}`)
   }
 
   // Ensure a category exists in DB if none seeded yet
@@ -854,7 +858,9 @@ export function ArticleEditorClient({
         title.trim()
       ).slice(0, 300)
 
-      const resolvedMetaTitle = (seoTitle.trim() || ogTitle.trim() || title.trim()).slice(0, 70)
+      // Only a title the editor wrote is stored; otherwise the site uses the full headline.
+      const customMetaTitle = resolveSeoTitle(seoTitle.trim() || ogTitle.trim(), title)
+      const resolvedMetaTitle = customMetaTitle === title.trim() ? '' : truncateWords(customMetaTitle, 70)
       const resolvedMetaDesc = (metaDescription.trim() || ogDescription.trim() || derivedSummary).slice(0, 200)
 
       const payloadBody: Record<string, unknown> = {
@@ -876,7 +882,7 @@ export function ArticleEditorClient({
         pushOnPublish,
         publishedAt: effectivePublishedAt,
         seo: {
-          metaTitle: resolvedMetaTitle || undefined,
+          metaTitle: resolvedMetaTitle || null,
           metaDescription: resolvedMetaDesc || undefined,
           focusKeyword: focusKeyword.trim() ? focusKeyword.trim().slice(0, 100) : undefined,
           noindex,

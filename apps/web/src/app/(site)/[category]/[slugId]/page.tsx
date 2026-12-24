@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import type { Article } from '@/lib/data/types'
 import { getArticle, getSiteSettings, listArticles } from '@/lib/data'
 import { buildArticleMetadata, buildBreadcrumbJsonLd, buildNewsArticleJsonLd } from '@/lib/seo'
+import { jsonLdString } from '@/lib/seo/rules'
 
 import { ArticleView } from './ArticleView'
 
@@ -56,11 +57,11 @@ export default async function ArticlePage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(newsArticleJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(newsArticleJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }}
       />
       <ArticleView article={article} settings={settings} sidebar={sidebar} />
     </>

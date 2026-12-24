@@ -26,7 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = STATIC_PATHS.map((p) => ({
     url: `${origin}${p || '/'}`,
-    lastModified: now,
+    // Only the home page really changes daily; a false "changed today" makes Google distrust every date here.
+    ...(p === '' ? { lastModified: now } : {}),
     changeFrequency: p === '' ? 'hourly' : 'monthly',
     priority: p === '' ? 1.0 : 0.5,
   }))

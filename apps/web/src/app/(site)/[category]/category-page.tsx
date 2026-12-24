@@ -6,6 +6,7 @@ import { LISTING_PAGE_SIZE, ListingView } from '@/components/ListingView'
 import { isReservedSlug } from '@/lib/slug/reserved'
 import { getCategory, getSiteSettings, listArticles } from '@/lib/data'
 import { buildBreadcrumbJsonLd, buildCategoryMetadata } from '@/lib/seo'
+import { jsonLdString } from '@/lib/seo/rules'
 
 export async function loadCategory(slug: string) {
   // Reserved route names (architecture §3) never resolve as categories.
@@ -31,7 +32,7 @@ export async function CategoryPage({ slug, page }: { slug: string; page: number 
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }}
       />
       <ListingView
         title={category.name}
