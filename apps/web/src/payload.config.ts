@@ -35,6 +35,7 @@ import { Ticker } from './globals/Ticker'
 import { YoutubeConnection } from './globals/YoutubeConnection'
 import { MetaConnection } from './globals/MetaConnection'
 import { SocialPublications } from './collections/SocialPublications'
+import { SurveySettings } from './globals/SurveySettings'
 import { YoutubeSettings } from './globals/YoutubeSettings'
 import { hi } from './i18n/hi'
 import { articleEmbedBackfillTask, articleEmbedTask } from './jobs/aiEmbed'
@@ -233,6 +234,12 @@ export default buildConfig({
           path: '/video-studio',
           exact: true,
         },
+        // Election survey results (api-contract §11): admins only, checked inside the view.
+        survey: {
+          Component: '@/components/admin/SurveyResultsView#SurveyResultsView',
+          path: '/survey',
+          exact: true,
+        },
       },
       // LokLens sidebar: dark navy SaaS sidebar with lime-green active states and all 15 CMS modules.
       Nav: '@/components/admin/AdminNav#AdminNav',
@@ -262,7 +269,7 @@ export default buildConfig({
     // AI news chat (api-contract §10): usage log, admins only.
     AiUsage,
   ],
-  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings, AiChatSettings, YoutubeConnection, MetaConnection],
+  globals: [SiteSettings, Navigation, Ticker, YoutubeSettings, AiChatSettings, YoutubeConnection, MetaConnection, SurveySettings],
   plugins: [
     s3Storage({
       enabled: s3.enabled,

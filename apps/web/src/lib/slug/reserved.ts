@@ -28,6 +28,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   'reporter',
   'preview',
   'ask',
+  'survey',
 ] as const
 
 const RESERVED = new Set(RESERVED_SLUGS)

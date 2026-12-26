@@ -1,0 +1,225 @@
+/* Almora election survey (/survey/almora). Neutral on purpose: no party colours or symbols. */
+.intro {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.body {
+  max-width: 760px;
+  padding-block: var(--space-5) var(--space-8);
+}
+
+.preview {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-highlight);
+  font-weight: 600;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.cardTitle {
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.cardTitle:focus {
+  outline: none;
+}
+
+.progressText {
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--color-brand);
+  transition: width 0.2s ease;
+}
+
+.privacy {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.privacy summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  color: var(--color-brand);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.optional {
+  color: var(--color-muted);
+}
+
+.question {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.question legend {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+.required {
+  color: var(--color-logo-red);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: var(--space-6);
+  }
+
+  .options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-placeholder);
+  border-radius: var(--radius);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+  background: #eef5fa;
+  font-weight: 600;
+}
+
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-brand);
+}
+
+.option input:focus-visible {
+  outline: none;
+}
+
+.consent {
+  align-items: flex-start;
+  padding-block: var(--space-3);
+}
+
+.clear {
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.error {
+  color: var(--color-logo-red);
+  font-weight: 600;
+}
+
+.error:empty {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.next,
+.back {
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-btn);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.next {
+  flex: 1;
+  border: 0;
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.next:hover {
+  background: var(--color-brand-dark);
+}
+
+.back {
+  border: 1px solid var(--color-placeholder);
+  background: #fff;
+}
+
+.next:disabled,
+.back:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.notes {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  color: var(--color-muted);
+  font-size: 14px;
+}

@@ -134,6 +134,7 @@ export interface Config {
     'ai-chat-settings': AiChatSetting;
     'youtube-connection': YoutubeConnection;
     'meta-connection': MetaConnection;
+    'survey-settings': SurveySetting;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
@@ -144,6 +145,7 @@ export interface Config {
     'ai-chat-settings': AiChatSettingsSelect<false> | AiChatSettingsSelect<true>;
     'youtube-connection': YoutubeConnectionSelect<false> | YoutubeConnectionSelect<true>;
     'meta-connection': MetaConnectionSelect<false> | MetaConnectionSelect<true>;
+    'survey-settings': SurveySettingsSelect<false> | SurveySettingsSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -2058,6 +2060,26 @@ export interface MetaConnection {
   createdAt?: string | null;
 }
 /**
+ * Results: /admin/survey
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "survey-settings".
+ */
+export interface SurveySetting {
+  id: number;
+  status: 'closed' | 'open';
+  /**
+   * The survey stops by itself at this time. It must be at least 48 hours before voting ends in the district (Section 126, RP Act).
+   */
+  closesAt?: string | null;
+  /**
+   * Who runs or pays for the survey, e.g. "लोक Lens न्यूज़ (स्वयं)". Shown to readers.
+   */
+  sponsor?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
@@ -2223,6 +2245,18 @@ export interface MetaConnectionSelect<T extends boolean = true> {
   igUsername?: T;
   connectedBy?: T;
   connectedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "survey-settings_select".
+ */
+export interface SurveySettingsSelect<T extends boolean = true> {
+  status?: T;
+  closesAt?: T;
+  sponsor?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

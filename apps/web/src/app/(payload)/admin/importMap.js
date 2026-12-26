@@ -33,6 +33,7 @@ import { NotificationsView as NotificationsView_57618480303e1031e216734938dc4d85
 import { ReportersView as ReportersView_bb0549fb6b8c9025aa441efc4125d647 } from '@/components/admin/ReviewViews'
 import { YoutubeStudioView as YoutubeStudioView_18035616caa744d02f2cc1f17ef5b11e } from '@/components/admin/YoutubeStudioView'
 import { VideoStudioView as VideoStudioView_8a5b7be08f218fce42a5a24430c8e1a4 } from '@/components/admin/VideoStudioView'
+import { SurveyResultsView as SurveyResultsView_240245f2517814b06a9de19f8b747411 } from '@/components/admin/SurveyResultsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -73,6 +74,7 @@ export const importMap = {
   "@/components/admin/ReviewViews#ReportersView": ReportersView_bb0549fb6b8c9025aa441efc4125d647,
   "@/components/admin/YoutubeStudioView#YoutubeStudioView": YoutubeStudioView_18035616caa744d02f2cc1f17ef5b11e,
   "@/components/admin/VideoStudioView#VideoStudioView": VideoStudioView_8a5b7be08f218fce42a5a24430c8e1a4,
+  "@/components/admin/SurveyResultsView#SurveyResultsView": SurveyResultsView_240245f2517814b06a9de19f8b747411,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }

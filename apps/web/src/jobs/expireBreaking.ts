@@ -1,5 +1,7 @@
 import type { TaskConfig } from 'payload'
 
+import { pruneSurveyLimits } from '../lib/survey/store'
+
 /**
  * Clears `isBreaking` on published articles whose `breakingUntil` has passed (architecture §4).
  * Scheduled every minute and executed by jobs.autoRun. Updates go through the normal hooks, so the
@@ -41,6 +43,8 @@ export const expireBreakingTask: TaskConfig<{ input: Record<string, never>; outp
       cleared++
     }
     if (cleared > 0) req.payload.logger.info(`[expireBreaking] cleared ${cleared} article(s)`)
+    // Housekeeping that shares this minute job; it must never affect the news part above.
+    await pruneSurveyLimits(req.payload).catch(() => req.payload.logger.warn('[survey] could not prune rate limits'))
     return { output: { cleared } }
   },
 }

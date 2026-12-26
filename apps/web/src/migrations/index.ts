@@ -14,6 +14,7 @@ import * as migration_20261130_084142_ai_chat from './20261130_084142_ai_chat';
 import * as migration_20261130_091026_ai_embed_jobs from './20261130_091026_ai_embed_jobs';
 import * as migration_20261218_073741_youtube_connection from './20261218_073741_youtube_connection';
 import * as migration_20261218_114022_social_publications_and_meta from './20261218_114022_social_publications_and_meta';
+import * as migration_20261226_092408_election_survey from './20261226_092408_election_survey';
 
 export const migrations = [
   {
@@ -84,7 +85,7 @@ export const migrations = [
   {
     up: migration_20261130_091026_ai_embed_jobs.up,
     down: migration_20261130_091026_ai_embed_jobs.down,
-    name: '20261130_091026_ai_embed_jobs'
+    name: '20261130_091026_ai_embed_jobs',
   },
   {
     up: migration_20261218_073741_youtube_connection.up,
@@ -94,6 +95,11 @@ export const migrations = [
   {
     up: migration_20261218_114022_social_publications_and_meta.up,
     down: migration_20261218_114022_social_publications_and_meta.down,
-    name: '20261218_114022_social_publications_and_meta'
+    name: '20261218_114022_social_publications_and_meta',
+  },
+  {
+    up: migration_20261226_092408_election_survey.up,
+    down: migration_20261226_092408_election_survey.down,
+    name: '20261226_092408_election_survey'
   },
 ];

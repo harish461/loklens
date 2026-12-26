@@ -27,6 +27,7 @@ import {
   UserCheck,
   Users,
   Video,
+  Vote,
   X,
 } from 'lucide-react'
 import Image from 'next/image'
@@ -76,6 +77,7 @@ type NavKey =
   | 'notifications'
   | 'youtube'
   | 'video-studio'
+  | 'survey'
   | 'categories'
   | 'subcategories'
   | 'media'
@@ -116,6 +118,8 @@ function renderNavIcon(key: NavKey, className?: string) {
       return <Clapperboard size={size} className={className} />
     case 'video-studio':
       return <Video size={size} className={className} />
+    case 'survey':
+      return <Vote size={size} className={className} />
     case 'categories':
       return <FolderTree size={size} className={className} />
     case 'subcategories':
@@ -229,6 +233,12 @@ export function AdminNavClient({
             label: 'Notifications',
             href: '/admin/notifications',
             isActive: (p: string) => p.startsWith('/admin/notifications'),
+          },
+          {
+            key: 'survey' as const,
+            label: 'Election Survey',
+            href: '/admin/survey',
+            isActive: (p: string) => p === '/admin/survey',
           },
         ]
       : []),

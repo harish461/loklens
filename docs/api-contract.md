@@ -237,6 +237,7 @@ skipped, never crash the renderer.
 | Version | Date | Change |
 |---|---|---|
 | v1 draft | 2026-11-09 | Initial contract |
+| v1 draft 14 | 2026-12-26 | Almora election survey (§11): `POST /api/v1/survey/almora/responses` for our own survey page only. Answers are never returned by any endpoint. |
 | v1 draft 2 | 2026-11-09 | QA fixes: published-only enforcement, IST serializer, fallback images, cursor pagination, byline rule, sanitising, extra web helpers, Cloudflare rate limits, deferred locations/devices |
 | v1 draft 3 | 2026-11-09 | No content migration: legacy URLs return 410 unless an editor adds a Redirect |
 | v1 draft 4 | 2026-11-09 | Backend implementation (`apps/web/src/lib/data`), decisions made while implementing: invalid query values (page, pageSize, cursor, flag, q, hours, slugs) throw `BadRequestError` (map with `toApiError` → 400); an unknown category/tag/author filter returns an empty list, while single-item helpers return `null`; `search` is not cached (architecture §4); other helpers use `unstable_cache` with the architecture tags plus `settings` on article reads and a 300 s safety net; `sections` lists every `showInNav` category, empty ones included; `latest` is not filtered by `featured`; `listSitemapEntries` URLs, `EPaper.pdfUrl` and `Image.url` are absolute when `NEXT_PUBLIC_SITE_URL` is set; a video without its own thumbnail gets the YouTube `hqdefault` image with `isFallback: false`; raw REST `GET /api/users` never returns `email`, `role`, or session data to anonymous clients |
@@ -556,3 +557,41 @@ to `VIDEO_STUDIO_MAX_MINUTES` (default 20).
 
 **Environment (names only):** `GEMINI_API_KEY` (server only), optional `GEMINI_MODEL` and
 `VIDEO_STUDIO_MAX_MINUTES`. Sending also needs YouTube Studio's `YOUTUBE_STUDIO_ENABLED` and `FOOTAGE_S3_BUCKET`.
+
+---
+
+## 11. Almora election survey — draft v14
+
+Page `/survey/almora`; admin view `/admin/survey` (admins only); switch: global `survey-settings` (admins only).
+Background: `docs/election-survey/`.
+
+**Rules**
+
+- Six assembly areas of Almora district, 11 fixed-choice questions (`src/lib/survey/questions.ts`). Only the area is
+  required. No free text and no name, phone, email, ID number or account.
+- The survey runs only with status `open`, a sponsor and a closing time, and ends by itself at that time.
+- Answers are in hand-written tables, not Payload collections. **No endpoint returns answers.** Only admins see totals,
+  and groups under 10 answers are hidden.
+- `dev.loklensnews.com` shares the live database, so it shows the form but never records an answer.
+- Codes are permanent once the survey has opened. A changed question needs a new `SURVEY_VERSION`.
+
+**`POST /api/v1/survey/almora/responses`** — same site only (`Origin` is checked, no CORS), JSON up to 4 KB, `no-store`.
+
+```json
+{ "version": 1, "submissionId": "<UUID v4>", "consent": true, "answers": { "area": "almora", "issue": "jobs" } }
+```
+
+| Status | Code | Meaning |
+|---|---|---|
+| 201 | – | Recorded. Sets the `ll_survey_almora` cookie (HttpOnly, 180 days) |
+| 200 | – | `{ "ok": true, "preview": true }`: dev site, not recorded |
+| 403 | `FORBIDDEN` | Not sent by our own page |
+| 409 | `ALREADY_SUBMITTED` | This browser or this form was already counted |
+| 409 | `SURVEY_CLOSED` | Closed or past the closing time |
+| 422 | `VALIDATION` | No consent, no area, or an unknown question or option |
+| 429 | `TOO_MANY_REQUESTS` | 60 per address and hour, 300 for everyone per minute |
+| 500 | `SERVER_ERROR` | Not recorded; safe to retry with the same `submissionId` |
+
+**Kept:** random ID, survey, version, answer codes, date. **Not kept with an answer:** time, address, browser, cookie.
+A keyed hash of the cookie sits in a separate table without any reference to the answer. A keyed hash of the address,
+with a key that changes daily, is deleted within 48 hours.
